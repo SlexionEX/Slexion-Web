@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>macOS Clock</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0f0f1a;
+            --bg-secondary: #1a1a3e;
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255,255,255,0.6);
+            --text-tertiary: rgba(255,255,255,0.35);
+            --card-bg: rgba(255,255,255,0.05);
+            --card-border: rgba(255,255,255,0.14);
+            --divider: rgba(255,255,255,0.08);
+            --progress-bg: rgba(255,255,255,0.08);
+            --accent: #20B2AA;
+            --blob1: rgba(0,180,255,0.32);
+            --blob2: rgba(32,178,170,0.30);
+            --blob3: rgba(120,60,255,0.28);
+            --blob4: rgba(255,80,180,0.22);
+            --select-bg: rgba(255,255,255,0.08);
+            --select-border: rgba(255,255,255,0.15);
+            --select-text: rgba(255,255,255,0.85);
+            --tooltip-bg: rgba(0,0,0,0.85);
+        }
+
+        body.light-mode {
+            --bg-primary: #f0f0f5;
+            --bg-secondary: #e8e8f0;
+            --text-primary: #1a1a2e;
+            --text-secondary: rgba(0,0,0,0.55);
+            --text-tertiary: rgba(0,0,0,0.35);
+            --card-bg: rgba(255,255,255,0.6);
+            --card-border: rgba(255,255,255,0.5);
+            --divider: rgba(0,0,0,0.08);
+            --progress-bg: rgba(0,0,0,0.08);
+            --blob1: rgba(0,150,220,0.20);
+            --blob2: rgba(32,178,170,0.18);
+            --blob3: rgba(120,60,255,0.15);
+            --blob4: rgba(255,80,180,0.12);
+            --select-bg: rgba(255,255,255,0.7);
+            --select-border: rgba(0,0,0,0.1);
+            --select-text: rgba(0,0,0,0.8);
+            --tooltip-bg: rgba(255,255,255,0.95);
+        }
+
+        body {
+            font-family: -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: var(--bg-primary);
+            background-image: radial-gradient(ellipse at 50% 50%, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+            padding: 20px;
+            user-select: none;
+            position: relative;
+            transition: background 0.5s ease;
+        }
+
+        .blobs {
+            position: fixed;
+            inset: -10%;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 18% 22%, var(--blob1), transparent 45%),
+                radial-gradient(circle at 82% 30%, var(--blob2), transparent 45%),
+                radial-gradient(circle at 55% 85%, var(--blob3), transparent 50%),
+                radial-gradient(circle at 88% 75%, var(--blob4), transparent 42%);
+            filter: blur(24px);
+            animation: blobFloat 16s ease-in-out infinite alternate;
+        }
+        @keyframes blobFloat {
+            0% { transform: translate(0,0) scale(1); }
+            100% { transform: translate(3%,2%) scale(1.06); }
+        }
+
+        .clock-card {
+            position: relative;
+            z-index: 1;
+            background: var(--card-bg);
+            -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.15);
+            backdrop-filter: blur(28px) saturate(185%) brightness(1.15);
+            padding: 35px 40px 30px;
+            border-radius: 28px;
+            text-align: center;
+            border: 1px solid var(--card-border);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(0,0,0,0.08), 0 40px 100px rgba(0,0,0,0.6);
+            width: 100%;
+            max-width: 480px;
+            transition: border-color 0.5s ease, background 0.5s ease;
+            overflow: visible;
+        }
+
+        .clock-card::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 28px;
+            padding: 1px;
+            background: linear-gradient(135deg, var(--accent-alpha, rgba(32,178,170,0.4)), transparent);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            transition: background 0.5s ease;
+        }
+
+        /* 顶部控制栏 */
+        .controls-bar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+            max-width: 100%;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 1;
+            min-width: 0;
+        }
+
+        .control-label {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        select {
+            background: var(--select-bg);
+            -webkit-backdrop-filter: blur(12px) saturate(160%);
+            backdrop-filter: blur(12px) saturate(160%);
+            border: 1px solid var(--select-border);
+            color: var(--select-text);
+            padding: 8px 32px 8px 14px;
+            border-radius: 14px;
+            font-size: 13px;
+            cursor: pointer;
+            outline: none;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            max-width: 160px;
+            min-width: 0;
+            font-family: inherit;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.1);
+        }
+
+        select:hover {
+            border-color: var(--accent);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2), 0 0 0 3px rgba(32,178,170,0.1), inset 0 1px 0 rgba(255,255,255,0.15);
+            transform: translateY(-1px);
+        }
+
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(32,178,170,0.25), 0 4px 16px rgba(0,0,0,0.2);
+        }
+
+        select:active {
+            transform: translateY(0);
+        }
+
+        select option {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 10px;
+            font-size: 13px;
+            font-family: inherit;
+        }
+
+        select optgroup {
+            background: var(--bg-secondary);
+            color: var(--accent);
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 8px;
+        }
+
+        body.light-mode select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23333333' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+        }
+
+        /* 隐藏原生 select */
+        select.native-select-hidden {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+
+        /* 自定义下拉框 */
+        .custom-select {
+            position: relative;
+            display: inline-block;
+            min-width: 0;
+            flex-shrink: 1;
+        }
+
+        .custom-select-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--select-bg);
+            -webkit-backdrop-filter: blur(12px) saturate(160%);
+            backdrop-filter: blur(12px) saturate(160%);
+            border: 1px solid var(--select-border);
+            color: var(--select-text);
+            padding: 8px 12px 8px 14px;
+            border-radius: 14px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-family: inherit;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.1);
+            user-select: none;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 240px;
+            min-width: 120px;
+        }
+
+        .custom-select-trigger:hover {
+            border-color: var(--accent);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2), 0 0 0 3px rgba(32,178,170,0.1), inset 0 1px 0 rgba(255,255,255,0.15);
+            transform: translateY(-1px);
+        }
+
+        .custom-select.open .custom-select-trigger {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(32,178,170,0.25), 0 4px 16px rgba(0,0,0,0.2);
+        }
+
+        .custom-select-value {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .custom-select-arrow {
+            flex-shrink: 0;
+            width: 12px;
+            height: 12px;
+            transition: transform 0.3s ease;
+            opacity: 0.7;
+        }
+
+        .custom-select.open .custom-select-arrow {
+            transform: rotate(180deg);
+        }
+
+        .custom-select-arrow svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 下拉菜单 */
+        .custom-select-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            min-width: 100%;
+            width: max-content;
+            max-width: 320px;
+            max-height: 320px;
+            overflow-y: auto;
+            background: var(--bg-primary);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid var(--select-border);
+            border-radius: 14px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+            z-index: 10000;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-8px);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent) transparent;
+        }
+
+        .custom-select.open .custom-select-dropdown {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .custom-select-dropdown::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .custom-select-dropdown::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .custom-select-dropdown::-webkit-scrollbar-thumb {
+            background: var(--accent);
+            border-radius: 3px;
+            opacity: 0.5;
+        }
+
+        /* 分组标签 */
+        .custom-select-optgroup-label {
+            padding: 10px 14px 6px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid var(--divider);
+            position: sticky;
+            top: 0;
+            background: var(--bg-primary);
+            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(20px);
+            z-index: 1;
+        }
+
+        /* 选项 */
+        .custom-select-option {
+            padding: 9px 14px;
+            font-size: 13px;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-family: inherit;
+        }
+
+        .custom-select-option:hover {
+            background: rgba(32,178,170,0.15);
+            color: var(--accent);
+            padding-left: 18px;
+        }
+
+        .custom-select-option.selected {
+            background: rgba(32,178,170,0.2);
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .custom-select-option.selected::before {
+            content: '✓';
+            margin-right: 8px;
+            font-size: 12px;
+        }
+
+        /* 控制栏布局修复 */
+        .controls-bar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+            max-width: 100%;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 1;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .control-label {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* 图标按钮 */
+        .icon-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 1px solid var(--select-border);
+            background: var(--select-bg);
+            color: var(--select-text);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .icon-btn:hover {
+            border-color: var(--accent);
+            transform: scale(1.1);
+        }
+
+        /* 颜色主题点 */
+        .color-dots {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .color-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.15);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .color-dot:hover {
+            transform: scale(1.2);
+        }
+        .color-dot.active {
+            border-color: var(--text-primary);
+            box-shadow: 0 0 12px currentColor;
+        }
+        .color-dot.active::after {
+            content: '✓';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            color: white;
+            text-shadow: 0 0 2px rgba(0,0,0,0.5);
+        }
+
+        .clock-icon {
+            font-size: 32px;
+            margin-bottom: 4px;
+            display: block;
+            opacity: 0.6;
+        }
+
+        .time {
+            font-size: 68px;
+            font-weight: 300;
+            color: var(--text-primary);
+            letter-spacing: 4px;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.1;
+            margin-bottom: 4px;
+            transition: color 0.5s ease;
+        }
+
+        .timezone-label {
+            font-size: 13px;
+            color: var(--accent);
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        .date {
+            font-size: 15px;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+            font-weight: 400;
+            margin-bottom: 14px;
+            transition: color 0.5s ease;
+        }
+
+        .divider {
+            width: 120px;
+            height: 1px;
+            background: var(--divider);
+            margin: 0 auto 14px;
+            transition: background 0.5s ease;
+        }
+
+        .progress-bar {
+            width: 200px;
+            height: 3px;
+            background: var(--progress-bg);
+            border-radius: 2px;
+            margin: 0 auto 14px;
+            overflow: hidden;
+            transition: background 0.5s ease;
+        }
+        .progress-bar .fill {
+            height: 100%;
+            width: 0%;
+            background: var(--accent);
+            border-radius: 2px;
+            transition: width 0.1s linear, background 0.5s ease;
+            opacity: 0.7;
+        }
+
+        .greeting {
+            font-size: 13px;
+            color: var(--text-tertiary);
+            letter-spacing: 0.5px;
+            font-weight: 300;
+            transition: color 0.5s ease;
+        }
+
+        /* 主题颜色变量 */
+        .theme-aqua {
+            --accent: #20B2AA;
+            --accent-alpha: rgba(32,178,170,0.4);
+        }
+        .theme-cyan {
+            --accent: #00CED1;
+            --accent-alpha: rgba(0,206,209,0.4);
+        }
+        .theme-purple {
+            --accent: #9370DB;
+            --accent-alpha: rgba(147,112,219,0.4);
+        }
+        .theme-pink {
+            --accent: #FF69B4;
+            --accent-alpha: rgba(255,105,180,0.4);
+        }
+        .theme-orange {
+            --accent: #FF8C00;
+            --accent-alpha: rgba(255,140,0,0.4);
+        }
+        .theme-green {
+            --accent: #32CD32;
+            --accent-alpha: rgba(50,205,50,0.4);
+        }
+        .theme-blue {
+            --accent: #4169E1;
+            --accent-alpha: rgba(65,105,225,0.4);
+        }
+        .theme-red {
+            --accent: #DC143C;
+            --accent-alpha: rgba(220,20,60,0.4);
+        }
+
+        @media (max-width: 480px) {
+            .clock-card {
+                padding: 30px 20px 25px;
+                min-width: unset;
+                width: 100%;
+            }
+            .time {
+                font-size: 48px;
+            }
+            .date {
+                font-size: 13px;
+            }
+            .progress-bar {
+                width: 150px;
+            }
+            .controls-bar {
+                gap: 8px;
+            }
+            select {
+                max-width: 120px;
+                font-size: 12px;
+                padding: 5px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="blobs"></div>
+
+    <div class="clock-card theme-aqua" id="clockCard">
+        <!-- 顶部控制栏 -->
+        <div class="controls-bar">
+            <div class="control-group">
+                <span class="control-label" id="langLabel">语言</span>
+                <select id="languageSelect" title="Language">
+                    <option value="zh-CN">简体中文</option>
+                    <option value="zh-TW">繁體中文</option>
+                    <option value="en">English</option>
+                    <option value="ja">日本語</option>
+                    <option value="ko">한국어</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="es">Español</option>
+                    <option value="ru">Русский</option>
+                    <option value="ar">العربية</option>
+                    <option value="pt">Português</option>
+                    <option value="it">Italiano</option>
+                    <option value="th">ไทย</option>
+                    <option value="vi">Tiếng Việt</option>
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="tr">Türkçe</option>
+                    <option value="nl">Nederlands</option>
+                    <option value="pl">Polski</option>
+                    <option value="sv">Svenska</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label" id="tzLabel">时区</span>
+                <select id="timezoneSelect" title="Timezone">
+                    <optgroup id="tzAsia" label="亚洲"></optgroup>
+                    <optgroup id="tzEurope" label="欧洲"></optgroup>
+                    <optgroup id="tzAmerica" label="美洲"></optgroup>
+                    <optgroup id="tzOceania" label="大洋洲"></optgroup>
+                    <optgroup id="tzAfrica" label="非洲"></optgroup>
+                </select>
+            </div>
+
+            <button class="icon-btn" id="themeToggle" title="Dark/Light">🌙</button>
+        </div>
+
+        <!-- 颜色主题点 -->
+        <div class="color-dots" id="colorDots">
+            <span class="color-dot active" style="background: #20B2AA; color: #20B2AA;" data-theme="theme-aqua" title="Aquamarine"></span>
+            <span class="color-dot" style="background: #00CED1; color: #00CED1;" data-theme="theme-cyan" title="Cyan"></span>
+            <span class="color-dot" style="background: #9370DB; color: #9370DB;" data-theme="theme-purple" title="Purple"></span>
+            <span class="color-dot" style="background: #FF69B4; color: #FF69B4;" data-theme="theme-pink" title="Pink"></span>
+            <span class="color-dot" style="background: #FF8C00; color: #FF8C00;" data-theme="theme-orange" title="Orange"></span>
+            <span class="color-dot" style="background: #32CD32; color: #32CD32;" data-theme="theme-green" title="Green"></span>
+            <span class="color-dot" style="background: #4169E1; color: #4169E1;" data-theme="theme-blue" title="Blue"></span>
+            <span class="color-dot" style="background: #DC143C; color: #DC143C;" data-theme="theme-red" title="Red"></span>
+        </div>
+
+        <span class="clock-icon">🕐</span>
+        <div class="time" id="time">00:00:00</div>
+        <div class="timezone-label" id="timezoneLabel">Asia/Shanghai (UTC+8)</div>
+        <div class="date" id="date">2024年1月1日 星期一</div>
+        <div class="divider"></div>
+        <div class="progress-bar">
+            <div class="fill" id="progressFill"></div>
+        </div>
+        <div class="greeting" id="greeting">☀️ 下午好</div>
+    </div>
+
+    <script>
+        // ==================== 多语言翻译 ====================
+        const translations = {
+            'zh-CN': {
+                langLabel: '语言', tzLabel: '时区', dark: '深色', light: '浅色',
+                weekdays: ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'],
+                dateFormat: (y,m,d,w) => `${y}年${m}月${d}日 ${w}`,
+                greetings: {
+                    dawn: '🌅 黎明', morning: '☀️ 早上好', forenoon: '☀️ 上午好',
+                    noon: '☀️ 中午好', afternoon: '☀️ 下午好', dusk: '🌇 傍晚好',
+                    evening: '🌙 晚上好', night: '🌙 夜深了'
+                },
+                tooltip: '💡 网页版无法置顶，请下载桌面应用'
+            },
+            'zh-TW': {
+                langLabel: '語言', tzLabel: '時區', dark: '深色', light: '淺色',
+                weekdays: ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'],
+                dateFormat: (y,m,d,w) => `${y}年${m}月${d}日 ${w}`,
+                greetings: {
+                    dawn: '🌅 黎明', morning: '☀️ 早安', forenoon: '☀️ 上午好',
+                    noon: '☀️ 午安', afternoon: '☀️ 下午好', dusk: '🌇 傍晚好',
+                    evening: '🌙 晚安', night: '🌙 夜深了'
+                },
+                tooltip: '💡 網頁版無法置頂，請下載桌面應用'
+            },
+            'en': {
+                langLabel: 'Language', tzLabel: 'Timezone', dark: 'Dark', light: 'Light',
+                weekdays: ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+                dateFormat: (y,m,d,w) => `${w}, ${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,
+                greetings: {
+                    dawn: '🌅 Dawn', morning: '☀️ Good morning', forenoon: '☀️ Good morning',
+                    noon: '☀️ Good noon', afternoon: '☀️ Good afternoon', dusk: '🌇 Good evening',
+                    evening: '🌙 Good evening', night: '🌙 Late night'
+                },
+                tooltip: '💡 Web version cannot stay on top, please download the desktop app'
+            },
+            'ja': {
+                langLabel: '言語', tzLabel: 'タイムゾーン', dark: 'ダーク', light: 'ライト',
+                weekdays: ['日曜日','月曜日','火曜日','水曜日','木曜日','金曜日','土曜日'],
+                dateFormat: (y,m,d,w) => `${y}年${m}月${d}日 ${w}`,
+                greetings: {
+                    dawn: '🌅 夜明け', morning: '☀️ おはよう', forenoon: '☀️ こんにちは',
+                    noon: '☀️ こんにちは', afternoon: '☀️ こんにちは', dusk: '🌇 こんばんは',
+                    evening: '🌙 こんばんは', night: '🌙 夜遅く'
+                },
+                tooltip: '💡 ウェブ版は最前面に固定できません。デスクトップアプリをダウンロードしてください'
+            },
+            'ko': {
+                langLabel: '언어', tzLabel: '시간대', dark: '다크', light: '라이트',
+                weekdays: ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'],
+                dateFormat: (y,m,d,w) => `${y}년 ${m}월 ${d}일 ${w}`,
+                greetings: {
+                    dawn: '🌅 새벽', morning: '☀️ 좋은 아침', forenoon: '☀️ 좋은 아침',
+                    noon: '☀️ 점심', afternoon: '☀️ 좋은 오후', dusk: '🌇 저녁',
+                    evening: '🌙 좋은 저녁', night: '🌙 늦은 밤'
+                },
+                tooltip: '💡 웹 버전은 항상 위에 있을 수 없습니다. 데스크톱 앱을 다운로드하세요'
+            },
+            'fr': {
+                langLabel: 'Langue', tzLabel: 'Fuseau', dark: 'Sombre', light: 'Clair',
+                weekdays: ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],
+                dateFormat: (y,m,d,w) => `${w} ${d} ${m} ${y}`,
+                greetings: {
+                    dawn: '🌅 Aube', morning: '☀️ Bonjour', forenoon: '☀️ Bonjour',
+                    noon: '☀️ Bon midi', afternoon: '☀️ Bon après-midi', dusk: '🌇 Bonsoir',
+                    evening: '🌙 Bonsoir', night: '🌙 Nuit tardive'
+                },
+                tooltip: '💡 La version web ne peut pas rester en haut, téléchargez l\'application bureau'
+            },
+            'de': {
+                langLabel: 'Sprache', tzLabel: 'Zeitzone', dark: 'Dunkel', light: 'Hell',
+                weekdays: ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],
+                dateFormat: (y,m,d,w) => `${w}, ${d}.${m}.${y}`,
+                greetings: {
+                    dawn: '🌅 Morgendämmerung', morning: '☀️ Guten Morgen', forenoon: '☀️ Guten Morgen',
+                    noon: '☀️ Guten Mittag', afternoon: '☀️ Guten Nachmittag', dusk: '🌇 Guten Abend',
+                    evening: '🌙 Guten Abend', night: '🌙 Späte Nacht'
+                },
+                tooltip: '💡 Web-Version kann nicht oben bleiben, bitte Desktop-App herunterladen'
+            },
+            'es': {
+                langLabel: 'Idioma', tzLabel: 'Zona', dark: 'Oscuro', light: 'Claro',
+                weekdays: ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],
+                dateFormat: (y,m,d,w) => `${w}, ${d} de ${m} de ${y}`,
+                greetings: {
+                    dawn: '🌅 Amanecer', morning: '☀️ Buenos días', forenoon: '☀️ Buenos días',
+                    noon: '☀️ Buen mediodía', afternoon: '☀️ Buenas tardes', dusk: '🌇 Buenas noches',
+                    evening: '🌙 Buenas noches', night: '🌙 Noche tardía'
+                },
+                tooltip: '💡 La versión web no puede permanecer arriba, descarga la aplicación de escritorio'
+            },
+            'ru': {
+                langLabel: 'Язык', tzLabel: 'Часовой', dark: 'Тёмная', light: 'Светлая',
+                weekdays: ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'],
+                dateFormat: (y,m,d,w) => `${w}, ${d}.${m}.${y}`,
+                greetings: {
+                    dawn: '🌅 Рассвет', morning: '☀️ Доброе утро', forenoon: '☀️ Доброе утро',
+                    noon: '☀️ Добрый день', afternoon: '☀️ Добрый день', dusk: '🌇 Добрый вечер',
+                    evening: '🌙 Добрый вечер', night: '🌙 Поздняя ночь'
+                },
+                tooltip: '💡 Веб-версия не может оставаться сверху, скачайте десктопное приложение'
+            },
+            'ar': {
+                langLabel: 'اللغة', tzLabel: 'المنطقة', dark: 'داكن', light: 'فاتح',
+                weekdays: ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],
+                dateFormat: (y,m,d,w) => `${w}، ${d}/${m}/${y}`,
+                greetings: {
+                    dawn: '🌅 الفجر', morning: '☀️ صباح الخير', forenoon: '☀️ صباح الخير',
+                    noon: '☀️ ظهراً', afternoon: '☀️ مساء الخير', dusk: '🌇 مساء الخير',
+                    evening: '🌙 مساء الخير', night: '🌙 منتصف الليل'
+                },
+                tooltip: '💡 لا يمكن للنسخة عبر المتصفح البقاء في الأعلى، يرجى تنزيل تطبيق سطح المكتب'
+            },
+            'pt': {
+                langLabel: 'Idioma', tzLabel: 'Fuso', dark: 'Escuro', light: 'Claro',
+                weekdays: ['domingo','segunda','terça','quarta','quinta','sexta','sábado'],
+                dateFormat: (y,m,d,w) => `${w}, ${d}/${m}/${y}`,
+                greetings: {
+                    dawn: '🌅 Amanhecer', morning: '☀️ Bom dia', forenoon: '☀️ Bom dia',
+                    noon: '☀️ Bom meio-dia', afternoon: '☀️ Boa tarde', dusk: '🌇 Boa noite',
+                    evening: '🌙 Boa noite', night: '🌙 Madrugada'
+                },
+                tooltip: '💡 A versão web não pode ficar no topo, baixe o aplicativo desktop'
+            },
+            'it': {
+                langLabel: 'Lingua', tzLabel: 'Fuso', dark: 'Scuro', light: 'Chiaro',
+                weekdays: ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'],
+                dateFormat: (y,m,d,w) => `${w} ${d}/${m}/${y}`,
+                greetings: {
+                    dawn: '🌅 Alba', morning: '☀️ Buongiorno', forenoon: '☀️ Buongiorno',
+                    noon: '☀️ Buon pranzo', afternoon: '☀️ Buon pomeriggio', dusk: '🌇 Buonasera',
+                    evening: '🌙 Buonasera', night: '🌙 Tarda notte'
+                },
+                tooltip: '💡 La versione web non può rimanere in primo piano, scarica l\'app desktop'
+            },
+            'th': {
+                langLabel: 'ภาษา', tzLabel: 'เขต', dark: 'มืด', light: 'สว่าง',
+                weekdays: ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์'],
+                dateFormat: (y,m,d,w) => `${d}/${m}/${y} วัน${w}`,
+                greetings: {
+                    dawn: '🌅 รุ่งอรุณ', morning: '☀️ สวัสดีตอนเช้า', forenoon: '☀️ สวัสดีตอนเช้า',
+                    noon: '☀️ สวัสดีตอนเที่ยง', afternoon: '☀️ สวัสดีตอนบ่าย', dusk: '🌇 สวัสดีตอนเย็น',
+                    evening: '🌙 สวัสดีตอนเย็น', night: '🌙 กลางคืน'
+                },
+                tooltip: '💡 เว็บเวอร์ชันไม่สามารถค้างไว้ด้านบนได้ กรุณาดาวน์โหลดแอปเดสก์ท็อป'
+            },
+            'vi': {
+                langLabel: 'Ngôn ngữ', tzLabel: 'Múi giờ', dark: 'Tối', light: 'Sáng',
+                weekdays: ['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'],
+                dateFormat: (y,m,d,w) => `${w}, ${d}/${m}/${y}`,
+                greetings: {
+                    dawn: '🌅 Bình minh', morning: '☀️ Chào buổi sáng', forenoon: '☀️ Chào buổi sáng',
+                    noon: '☀️ Chào buổi trưa', afternoon: '☀️ Chào buổi chiều', dusk: '🌇 Chào buổi tối',
+                    evening: '🌙 Chào buổi tối', night: '🌙 Khuya'
+                },
+                tooltip: '💡 Phiên bản web không thể ở trên cùng, vui lòng tải ứng dụng desktop'
+            },
+            'id': {
+                langLabel: 'Bahasa', tzLabel: 'Zona', dark: 'Gelap', light: 'Terang',
+                weekdays: ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],
+                dateFormat: (y,m,d,w) => `${w}, ${d}/${m}/${y}`,
+                greetings: {
+                    dawn: '🌅 Fajar', morning: '☀️ Selamat pagi', forenoon: '☀️ Selamat pagi',
+                    noon: '☀️ Selamat siang', afternoon: '☀️ Selamat sore', dusk: '🌇 Selamat malam',
+                    evening: '🌙 Selamat malam', night: '🌙 Larut malam'
+                },
+                tooltip: '💡 Versi web tidak bisa tetap di atas, silakan unduh aplikasi desktop'
+            },
+            'tr': {
+                langLabel: 'Dil', tzLabel: 'Saat', dark: 'Koyu', light: 'Açık',
+                weekdays: ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],
+                dateFormat: (y,m,d,w) => `${d}.${m}.${y} ${w}`,
+                greetings: {
+                    dawn: '🌅 Şafak', morning: '☀️ Günaydın', forenoon: '☀️ Günaydın',
+                    noon: '☀️ İyi öğlenler', afternoon: '☀️ İyi günler', dusk: '🌇 İyi akşamlar',
+                    evening: '🌙 İyi akşamlar', night: '🌙 Gece yarısı'
+                },
+                tooltip: '💡 Web sürümü en üstte kalamaz, lütfen masaüstü uygulamasını indirin'
+            },
+            'nl': {
+                langLabel: 'Taal', tzLabel: 'Tijdzone', dark: 'Donker', light: 'Licht',
+                weekdays: ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'],
+                dateFormat: (y,m,d,w) => `${w} ${d}-${m}-${y}`,
+                greetings: {
+                    dawn: '🌅 Dageraad', morning: '☀️ Goedemorgen', forenoon: '☀️ Goedemorgen',
+                    noon: '☀️ Goedemiddag', afternoon: '☀️ Goedemiddag', dusk: '🌇 Goedenavond',
+                    evening: '🌙 Goedenavond', night: '🌙 Late nacht'
+                },
+                tooltip: '💡 Webversie kan niet bovenaan blijven, download de desktop-app'
+            },
+            'pl': {
+                langLabel: 'Język', tzLabel: 'Strefa', dark: 'Ciemny', light: 'Jasny',
+                weekdays: ['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'],
+                dateFormat: (y,m,d,w) => `${d}.${m}.${y} ${w}`,
+                greetings: {
+                    dawn: '🌅 Świt', morning: '☀️ Dzień dobry', forenoon: '☀️ Dzień dobry',
+                    noon: '☀️ Dzień dobry', afternoon: '☀️ Dzień dobry', dusk: '🌇 Dobry wieczór',
+                    evening: '🌙 Dobry wieczór', night: '🌙 Późna noc'
+                },
+                tooltip: '💡 Wersja internetowa nie może pozostać na górze, pobierz aplikację komputerową'
+            },
+            'sv': {
+                langLabel: 'Språk', tzLabel: 'Tidszon', dark: 'Mörkt', light: 'Ljust',
+                weekdays: ['söndag','måndag','tisdag','onsdag','torsdag','fredag','lördag'],
+                dateFormat: (y,m,d,w) => `${w} ${d}/${m} ${y}`,
+                greetings: {
+                    dawn: '🌅 Gryning', morning: '☀️ God morgon', forenoon: '☀️ God morgon',
+                    noon: '☀️ God middag', afternoon: '☀️ God eftermiddag', dusk: '🌇 God kväll',
+                    evening: '🌙 God kväll', night: '🌙 Sent på natten'
+                },
+                tooltip: '💡 Webbversionen kan inte stanna överst, ladda ner skrivbordsappen'
+            }
+        };
+
+        // ==================== 时区区域多语言翻译 ====================
+        const timezoneRegionNames = {
+            'zh-CN': { Asia: '亚洲', Europe: '欧洲', America: '美洲', Oceania: '大洋洲', Africa: '非洲' },
+            'zh-TW': { Asia: '亞洲', Europe: '歐洲', America: '美洲', Oceania: '大洋洲', Africa: '非洲' },
+            'en': { Asia: 'Asia', Europe: 'Europe', America: 'Americas', Oceania: 'Oceania', Africa: 'Africa' },
+            'ja': { Asia: 'アジア', Europe: 'ヨーロッパ', America: 'アメリカ', Oceania: 'オセアニア', Africa: 'アフリカ' },
+            'ko': { Asia: '아시아', Europe: '유럽', America: '아메리카', Oceania: '오세아니아', Africa: '아프리카' },
+            'fr': { Asia: 'Asie', Europe: 'Europe', America: 'Amériques', Oceania: 'Océanie', Africa: 'Afrique' },
+            'de': { Asia: 'Asien', Europe: 'Europa', America: 'Amerika', Oceania: 'Ozeanien', Africa: 'Afrika' },
+            'es': { Asia: 'Asia', Europe: 'Europa', America: 'América', Oceania: 'Oceanía', Africa: 'África' },
+            'ru': { Asia: 'Азия', Europe: 'Европа', America: 'Америка', Oceania: 'Океания', Africa: 'Африка' },
+            'ar': { Asia: 'آسيا', Europe: 'أوروبا', America: 'الأمريكتان', Oceania: 'أوقيانوسيا', Africa: 'أفريقيا' },
+            'pt': { Asia: 'Ásia', Europe: 'Europa', America: 'América', Oceania: 'Oceania', Africa: 'África' },
+            'it': { Asia: 'Asia', Europe: 'Europa', America: 'America', Oceania: 'Oceania', Africa: 'Africa' },
+            'th': { Asia: 'เอเชีย', Europe: 'ยุโรป', America: 'อเมริกา', Oceania: 'โอเชียเนีย', Africa: 'แอฟริกา' },
+            'vi': { Asia: 'Châu Á', Europe: 'Châu Âu', America: 'Châu Mỹ', Oceania: 'Châu Đại Dương', Africa: 'Châu Phi' },
+            'id': { Asia: 'Asia', Europe: 'Eropa', America: 'Amerika', Oceania: 'Oseania', Africa: 'Afrika' },
+            'tr': { Asia: 'Asya', Europe: 'Avrupa', America: 'Amerika', Oceania: 'Okyanusya', Africa: 'Afrika' },
+            'nl': { Asia: 'Azië', Europe: 'Europa', America: 'Amerika', Oceania: 'Oceanië', Africa: 'Afrika' },
+            'pl': { Asia: 'Azja', Europe: 'Europa', America: 'Ameryka', Oceania: 'Oceania', Africa: 'Afryka' },
+            'sv': { Asia: 'Asien', Europe: 'Europa', America: 'Amerika', Oceania: 'Oceanien', Africa: 'Afrika' }
+        };
+
+        // ==================== 主要城市多语言翻译 ====================
+        const timezoneCityNames = {
+            'Asia/Shanghai': { 'zh-CN': '北京/上海', 'zh-TW': '北京/上海', 'en': 'Beijing/Shanghai', 'ja': '北京/上海', 'ko': '베이징/상하이', 'fr': 'Pékin/Shanghai', 'de': 'Peking/Shanghai', 'es': 'Pekín/Shanghái', 'ru': 'Пекин/Шанхай', 'ar': 'بكين/شانغهاي' },
+            'Asia/Tokyo': { 'zh-CN': '东京', 'zh-TW': '東京', 'en': 'Tokyo', 'ja': '東京', 'ko': '도쿄', 'fr': 'Tokyo', 'de': 'Tokio', 'es': 'Tokio', 'ru': 'Токио', 'ar': 'طوكيو' },
+            'Asia/Seoul': { 'zh-CN': '首尔', 'zh-TW': '首爾', 'en': 'Seoul', 'ja': 'ソウル', 'ko': '서울', 'fr': 'Séoul', 'de': 'Seoul', 'es': 'Seúl', 'ru': 'Сеул', 'ar': 'سيول' },
+            'Asia/Singapore': { 'zh-CN': '新加坡', 'zh-TW': '新加坡', 'en': 'Singapore', 'ja': 'シンガポール', 'ko': '싱가포르', 'fr': 'Singapour', 'de': 'Singapur', 'es': 'Singapur', 'ru': 'Сингапур', 'ar': 'سنغافورة' },
+            'Asia/Hong_Kong': { 'zh-CN': '香港', 'zh-TW': '香港', 'en': 'Hong Kong', 'ja': '香港', 'ko': '홍콩', 'fr': 'Hong Kong', 'de': 'Hongkong', 'es': 'Hong Kong', 'ru': 'Гонконг', 'ar': 'هونغ كونغ' },
+            'Asia/Taipei': { 'zh-CN': '台北', 'zh-TW': '台北', 'en': 'Taipei', 'ja': '台北', 'ko': '타이베이', 'fr': 'Taipei', 'de': 'Taipeh', 'es': 'Taipéi', 'ru': 'Тайбэй', 'ar': 'تايبيه' },
+            'Asia/Bangkok': { 'zh-CN': '曼谷', 'zh-TW': '曼谷', 'en': 'Bangkok', 'ja': 'バンコク', 'ko': '방콕', 'fr': 'Bangkok', 'de': 'Bangkok', 'es': 'Bangkok', 'ru': 'Бангкок', 'ar': 'بانكوك' },
+            'Asia/Kolkata': { 'zh-CN': '新德里', 'zh-TW': '新德里', 'en': 'New Delhi', 'ja': 'ニューデリー', 'ko': '뉴델리', 'fr': 'New Delhi', 'de': 'Neu-Delhi', 'es': 'Nueva Delhi', 'ru': 'Нью-Дели', 'ar': 'نيودلهي' },
+            'Asia/Dubai': { 'zh-CN': '迪拜', 'zh-TW': '杜拜', 'en': 'Dubai', 'ja': 'ドバイ', 'ko': '두바이', 'fr': 'Dubaï', 'de': 'Dubai', 'es': 'Dubái', 'ru': 'Дубай', 'ar': 'دبي' },
+            'Asia/Istanbul': { 'zh-CN': '伊斯坦布尔', 'zh-TW': '伊斯坦堡', 'en': 'Istanbul', 'ja': 'イスタンブール', 'ko': '이스탄불', 'fr': 'Istanbul', 'de': 'Istanbul', 'es': 'Estambul', 'ru': 'Стамбул', 'ar': 'إسطنبول' },
+            'Asia/Jerusalem': { 'zh-CN': '耶路撒冷', 'zh-TW': '耶路撒冷', 'en': 'Jerusalem', 'ja': 'エルサレム', 'ko': '예루살렘', 'fr': 'Jérusalem', 'de': 'Jerusalem', 'es': 'Jerusalén', 'ru': 'Иерусалим', 'ar': 'القدس' },
+            'Europe/London': { 'zh-CN': '伦敦', 'zh-TW': '倫敦', 'en': 'London', 'ja': 'ロンドン', 'ko': '런던', 'fr': 'Londres', 'de': 'London', 'es': 'Londres', 'ru': 'Лондон', 'ar': 'لندن' },
+            'Europe/Paris': { 'zh-CN': '巴黎', 'zh-TW': '巴黎', 'en': 'Paris', 'ja': 'パリ', 'ko': '파리', 'fr': 'Paris', 'de': 'Paris', 'es': 'París', 'ru': 'Париж', 'ar': 'باريس' },
+            'Europe/Berlin': { 'zh-CN': '柏林', 'zh-TW': '柏林', 'en': 'Berlin', 'ja': 'ベルリン', 'ko': '베를린', 'fr': 'Berlin', 'de': 'Berlin', 'es': 'Berlín', 'ru': 'Берлин', 'ar': 'برلين' },
+            'Europe/Moscow': { 'zh-CN': '莫斯科', 'zh-TW': '莫斯科', 'en': 'Moscow', 'ja': 'モスクワ', 'ko': '모스크바', 'fr': 'Moscou', 'de': 'Moskau', 'es': 'Moscú', 'ru': 'Москва', 'ar': 'موسكو' },
+            'Europe/Rome': { 'zh-CN': '罗马', 'zh-TW': '羅馬', 'en': 'Rome', 'ja': 'ローマ', 'ko': '로마', 'fr': 'Rome', 'de': 'Rom', 'es': 'Roma', 'ru': 'Рим', 'ar': 'روما' },
+            'Europe/Madrid': { 'zh-CN': '马德里', 'zh-TW': '馬德里', 'en': 'Madrid', 'ja': 'マドリード', 'ko': '마드리드', 'fr': 'Madrid', 'de': 'Madrid', 'es': 'Madrid', 'ru': 'Мадрид', 'ar': 'مدريد' },
+            'Europe/Amsterdam': { 'zh-CN': '阿姆斯特丹', 'zh-TW': '阿姆斯特丹', 'en': 'Amsterdam', 'ja': 'アムステルダム', 'ko': '암스테르담', 'fr': 'Amsterdam', 'de': 'Amsterdam', 'es': 'Ámsterdam', 'ru': 'Амстердам', 'ar': 'أمستردام' },
+            'Europe/Vienna': { 'zh-CN': '维也纳', 'zh-TW': '維也納', 'en': 'Vienna', 'ja': 'ウィーン', 'ko': '비엔나', 'fr': 'Vienne', 'de': 'Wien', 'es': 'Viena', 'ru': 'Вена', 'ar': 'فيينا' },
+            'Europe/Prague': { 'zh-CN': '布拉格', 'zh-TW': '布拉格', 'en': 'Prague', 'ja': 'プラハ', 'ko': '프라하', 'fr': 'Prague', 'de': 'Prag', 'es': 'Praga', 'ru': 'Прага', 'ar': 'براغ' },
+            'Europe/Warsaw': { 'zh-CN': '华沙', 'zh-TW': '華沙', 'en': 'Warsaw', 'ja': 'ワルシャワ', 'ko': '바르샤바', 'fr': 'Varsovie', 'de': 'Warschau', 'es': 'Varsovia', 'ru': 'Варшава', 'ar': 'وارسو' },
+            'Europe/Stockholm': { 'zh-CN': '斯德哥尔摩', 'zh-TW': '斯德哥爾摩', 'en': 'Stockholm', 'ja': 'ストックホルム', 'ko': '스톡홀름', 'fr': 'Stockholm', 'de': 'Stockholm', 'es': 'Estocolmo', 'ru': 'Стокгольм', 'ar': 'ستوكهولم' },
+            'Europe/Oslo': { 'zh-CN': '奥斯陆', 'zh-TW': '奧斯陸', 'en': 'Oslo', 'ja': 'オスロ', 'ko': '오슬로', 'fr': 'Oslo', 'de': 'Oslo', 'es': 'Oslo', 'ru': 'Осло', 'ar': 'أوسلو' },
+            'Europe/Copenhagen': { 'zh-CN': '哥本哈根', 'zh-TW': '哥本哈根', 'en': 'Copenhagen', 'ja': 'コペンハーゲン', 'ko': '코펜하겐', 'fr': 'Copenhague', 'de': 'Kopenhagen', 'es': 'Copenhague', 'ru': 'Копенгаген', 'ar': 'كوبنهاغن' },
+            'Europe/Helsinki': { 'zh-CN': '赫尔辛基', 'zh-TW': '赫爾辛基', 'en': 'Helsinki', 'ja': 'ヘルシンキ', 'ko': '헬싱키', 'fr': 'Helsinki', 'de': 'Helsinki', 'es': 'Helsinki', 'ru': 'Хельсинки', 'ar': 'هلسنكي' },
+            'Europe/Athens': { 'zh-CN': '雅典', 'zh-TW': '雅典', 'en': 'Athens', 'ja': 'アテネ', 'ko': '아테네', 'fr': 'Athènes', 'de': 'Athen', 'es': 'Atenas', 'ru': 'Афины', 'ar': 'أثينا' },
+            'Europe/Lisbon': { 'zh-CN': '里斯本', 'zh-TW': '里斯本', 'en': 'Lisbon', 'ja': 'リスボン', 'ko': '리스본', 'fr': 'Lisbonne', 'de': 'Lissabon', 'es': 'Lisboa', 'ru': 'Лиссабон', 'ar': 'لشبونة' },
+            'Europe/Dublin': { 'zh-CN': '都柏林', 'zh-TW': '都柏林', 'en': 'Dublin', 'ja': 'ダブリン', 'ko': '더블린', 'fr': 'Dublin', 'de': 'Dublin', 'es': 'Dublín', 'ru': 'Дублин', 'ar': 'دبلن' },
+            'Europe/Zurich': { 'zh-CN': '苏黎世', 'zh-TW': '蘇黎世', 'en': 'Zurich', 'ja': 'チューリッヒ', 'ko': '취리히', 'fr': 'Zurich', 'de': 'Zürich', 'es': 'Zúrich', 'ru': 'Цюрих', 'ar': 'زيورخ' },
+            'America/New_York': { 'zh-CN': '纽约', 'zh-TW': '紐約', 'en': 'New York', 'ja': 'ニューヨーク', 'ko': '뉴욕', 'fr': 'New York', 'de': 'New York', 'es': 'Nueva York', 'ru': 'Нью-Йорк', 'ar': 'نيويورك' },
+            'America/Los_Angeles': { 'zh-CN': '洛杉矶', 'zh-TW': '洛杉磯', 'en': 'Los Angeles', 'ja': 'ロサンゼルス', 'ko': '로스앤젤레스', 'fr': 'Los Angeles', 'de': 'Los Angeles', 'es': 'Los Ángeles', 'ru': 'Лос-Анджелес', 'ar': 'لوس أنجلوس' },
+            'America/Chicago': { 'zh-CN': '芝加哥', 'zh-TW': '芝加哥', 'en': 'Chicago', 'ja': 'シカゴ', 'ko': '시카고', 'fr': 'Chicago', 'de': 'Chicago', 'es': 'Chicago', 'ru': 'Чикаго', 'ar': 'شيكاغو' },
+            'America/Toronto': { 'zh-CN': '多伦多', 'zh-TW': '多倫多', 'en': 'Toronto', 'ja': 'トロント', 'ko': '토론토', 'fr': 'Toronto', 'de': 'Toronto', 'es': 'Toronto', 'ru': 'Торонто', 'ar': 'تورونتو' },
+            'America/Mexico_City': { 'zh-CN': '墨西哥城', 'zh-TW': '墨西哥城', 'en': 'Mexico City', 'ja': 'メキシコシティ', 'ko': '멕시코시티', 'fr': 'Mexico', 'de': 'Mexiko-Stadt', 'es': 'Ciudad de México', 'ru': 'Мехико', 'ar': 'مدينة مكسيكو' },
+            'America/Sao_Paulo': { 'zh-CN': '圣保罗', 'zh-TW': '聖保羅', 'en': 'São Paulo', 'ja': 'サンパウロ', 'ko': '상파울루', 'fr': 'São Paulo', 'de': 'São Paulo', 'es': 'São Paulo', 'ru': 'Сан-Паулу', 'ar': 'ساو باولو' },
+            'America/Buenos_Aires': { 'zh-CN': '布宜诺斯艾利斯', 'zh-TW': '布宜諾斯艾利斯', 'en': 'Buenos Aires', 'ja': 'ブエノスアイレス', 'ko': '부에노스아이레스', 'fr': 'Buenos Aires', 'de': 'Buenos Aires', 'es': 'Buenos Aires', 'ru': 'Буэнос-Айрес', 'ar': 'بوينس آيرس' },
+            'America/Denver': { 'zh-CN': '丹佛', 'zh-TW': '丹佛', 'en': 'Denver', 'ja': 'デンバー', 'ko': '덴버', 'fr': 'Denver', 'de': 'Denver', 'es': 'Denver', 'ru': 'Денвер', 'ar': 'دنفر' },
+            'America/Phoenix': { 'zh-CN': '凤凰城', 'zh-TW': '鳳凰城', 'en': 'Phoenix', 'ja': 'フェニックス', 'ko': '피닉스', 'fr': 'Phoenix', 'de': 'Phoenix', 'es': 'Phoenix', 'ru': 'Финикс', 'ar': 'فينيكس' },
+            'America/Anchorage': { 'zh-CN': '安克雷奇', 'zh-TW': '安克拉治', 'en': 'Anchorage', 'ja': 'アンカレッジ', 'ko': '앵커리지', 'fr': 'Anchorage', 'de': 'Anchorage', 'es': 'Anchorage', 'ru': 'Анкоридж', 'ar': 'أنكوريج' },
+            'Pacific/Honolulu': { 'zh-CN': '檀香山', 'zh-TW': '檀香山', 'en': 'Honolulu', 'ja': 'ホノルル', 'ko': '호놀룰루', 'fr': 'Honolulu', 'de': 'Honolulu', 'es': 'Honolulu', 'ru': 'Гонолулу', 'ar': 'هونولولو' },
+            'America/Vancouver': { 'zh-CN': '温哥华', 'zh-TW': '溫哥華', 'en': 'Vancouver', 'ja': 'バンクーバー', 'ko': '밴쿠버', 'fr': 'Vancouver', 'de': 'Vancouver', 'es': 'Vancouver', 'ru': 'Ванкувер', 'ar': 'فانكوفر' },
+            'Australia/Sydney': { 'zh-CN': '悉尼', 'zh-TW': '雪梨', 'en': 'Sydney', 'ja': 'シドニー', 'ko': '시드니', 'fr': 'Sydney', 'de': 'Sydney', 'es': 'Sídney', 'ru': 'Сидней', 'ar': 'سيدني' },
+            'Australia/Melbourne': { 'zh-CN': '墨尔本', 'zh-TW': '墨爾本', 'en': 'Melbourne', 'ja': 'メルボルン', 'ko': '멜버른', 'fr': 'Melbourne', 'de': 'Melbourne', 'es': 'Melbourne', 'ru': 'Мельбурн', 'ar': 'ملبورن' },
+            'Australia/Brisbane': { 'zh-CN': '布里斯班', 'zh-TW': '布里斯本', 'en': 'Brisbane', 'ja': 'ブリスベン', 'ko': '브리즈번', 'fr': 'Brisbane', 'de': 'Brisbane', 'es': 'Brisbane', 'ru': 'Брисбен', 'ar': 'بريزبان' },
+            'Australia/Perth': { 'zh-CN': '珀斯', 'zh-TW': '伯斯', 'en': 'Perth', 'ja': 'パース', 'ko': '퍼스', 'fr': 'Perth', 'de': 'Perth', 'es': 'Perth', 'ru': 'Перт', 'ar': 'بيرث' },
+            'Australia/Adelaide': { 'zh-CN': '阿德莱德', 'zh-TW': '阿德萊德', 'en': 'Adelaide', 'ja': 'アデレード', 'ko': '애들레이드', 'fr': 'Adélaïde', 'de': 'Adelaide', 'es': 'Adelaida', 'ru': 'Аделаида', 'ar': 'أديلايد' },
+            'Pacific/Auckland': { 'zh-CN': '奥克兰', 'zh-TW': '奧克蘭', 'en': 'Auckland', 'ja': 'オークランド', 'ko': '오클랜드', 'fr': 'Auckland', 'de': 'Auckland', 'es': 'Auckland', 'ru': 'Окленд', 'ar': 'أوكلاند' },
+            'Africa/Cairo': { 'zh-CN': '开罗', 'zh-TW': '開羅', 'en': 'Cairo', 'ja': 'カイロ', 'ko': '카이로', 'fr': 'Le Caire', 'de': 'Kairo', 'es': 'El Cairo', 'ru': 'Каир', 'ar': 'القاهرة' },
+            'Africa/Johannesburg': { 'zh-CN': '约翰内斯堡', 'zh-TW': '約翰內斯堡', 'en': 'Johannesburg', 'ja': 'ヨハネスブルク', 'ko': '요하네스버그', 'fr': 'Johannesbourg', 'de': 'Johannesburg', 'es': 'Johannesburgo', 'ru': 'Йоханнесбург', 'ar': 'جوهانسبرغ' },
+            'Africa/Lagos': { 'zh-CN': '拉各斯', 'zh-TW': '拉哥斯', 'en': 'Lagos', 'ja': 'ラゴス', 'ko': '라고스', 'fr': 'Lagos', 'de': 'Lagos', 'es': 'Lagos', 'ru': 'Лагос', 'ar': 'لاغوس' },
+            'Africa/Nairobi': { 'zh-CN': '内罗毕', 'zh-TW': '奈洛比', 'en': 'Nairobi', 'ja': 'ナイロビ', 'ko': '나이로비', 'fr': 'Nairobi', 'de': 'Nairobi', 'es': 'Nairobi', 'ru': 'Найроби', 'ar': 'نيروبي' },
+            'Africa/Casablanca': { 'zh-CN': '卡萨布兰卡', 'zh-TW': '卡薩布蘭卡', 'en': 'Casablanca', 'ja': 'カサブランカ', 'ko': '카사블랑카', 'fr': 'Casablanca', 'de': 'Casablanca', 'es': 'Casablanca', 'ru': 'Касабланка', 'ar': 'الدار البيضاء' },
+            'Asia/Tehran': { 'zh-CN': '德黑兰', 'zh-TW': '德黑蘭', 'en': 'Tehran', 'ja': 'テヘラン', 'ko': '테헤란', 'fr': 'Téhéran', 'de': 'Teheran', 'es': 'Teherán', 'ru': 'Тегеран', 'ar': 'طهران' },
+            'Asia/Karachi': { 'zh-CN': '卡拉奇', 'zh-TW': '卡拉奇', 'en': 'Karachi', 'ja': 'カラチ', 'ko': '카라치', 'fr': 'Karachi', 'de': 'Karatschi', 'es': 'Karachi', 'ru': 'Карачи', 'ar': 'كراتشي' },
+            'Asia/Dhaka': { 'zh-CN': '达卡', 'zh-TW': '達卡', 'en': 'Dhaka', 'ja': 'ダッカ', 'ko': '다카', 'fr': 'Dacca', 'de': 'Dhaka', 'es': 'Daca', 'ru': 'Дакка', 'ar': 'دكا' },
+            'Asia/Jakarta': { 'zh-CN': '雅加达', 'zh-TW': '雅加達', 'en': 'Jakarta', 'ja': 'ジャカルタ', 'ko': '자카르타', 'fr': 'Jakarta', 'de': 'Jakarta', 'es': 'Yakarta', 'ru': 'Джакарта', 'ar': 'جاكرتا' },
+            'Asia/Manila': { 'zh-CN': '马尼拉', 'zh-TW': '馬尼拉', 'en': 'Manila', 'ja': 'マニラ', 'ko': '마닐라', 'fr': 'Manille', 'de': 'Manila', 'es': 'Manila', 'ru': 'Манила', 'ar': 'مانيلا' },
+            'Asia/Kuala_Lumpur': { 'zh-CN': '吉隆坡', 'zh-TW': '吉隆坡', 'en': 'Kuala Lumpur', 'ja': 'クアラルンプール', 'ko': '쿠알라룸푸르', 'fr': 'Kuala Lumpur', 'de': 'Kuala Lumpur', 'es': 'Kuala Lumpur', 'ru': 'Куала-Лумпур', 'ar': 'كوالالمبور' },
+            'Asia/Ho_Chi_Minh': { 'zh-CN': '胡志明市', 'zh-TW': '胡志明市', 'en': 'Ho Chi Minh', 'ja': 'ホーチミン', 'ko': '호치민', 'fr': 'Hô Chi Minh', 'de': 'Ho-Chi-Minh-Stadt', 'es': 'Ho Chi Minh', 'ru': 'Хошимин', 'ar': 'هو تشي منه' },
+            'Europe/Brussels': { 'zh-CN': '布鲁塞尔', 'zh-TW': '布魯塞爾', 'en': 'Brussels', 'ja': 'ブリュッセル', 'ko': '브뤼셀', 'fr': 'Bruxelles', 'de': 'Brüssel', 'es': 'Bruselas', 'ru': 'Брюссель', 'ar': 'بروكسل' },
+            'Europe/Bucharest': { 'zh-CN': '布加勒斯特', 'zh-TW': '布加勒斯特', 'en': 'Bucharest', 'ja': 'ブカレスト', 'ko': '부카레스트', 'fr': 'Bucarest', 'de': 'Bukarest', 'es': 'Bucarest', 'ru': 'Бухарест', 'ar': 'بوخارست' },
+            'Europe/Budapest': { 'zh-CN': '布达佩斯', 'zh-TW': '布達佩斯', 'en': 'Budapest', 'ja': 'ブダペスト', 'ko': '부다페스트', 'fr': 'Budapest', 'de': 'Budapest', 'es': 'Budapest', 'ru': 'Будапешт', 'ar': 'بودابست' },
+            'Europe/Kiev': { 'zh-CN': '基辅', 'zh-TW': '基輔', 'en': 'Kyiv', 'ja': 'キエフ', 'ko': '키예프', 'fr': 'Kiev', 'de': 'Kiew', 'es': 'Kiev', 'ru': 'Киев', 'ar': 'كييف' },
+            'America/Bogota': { 'zh-CN': '波哥大', 'zh-TW': '波哥大', 'en': 'Bogota', 'ja': 'ボゴタ', 'ko': '보고타', 'fr': 'Bogota', 'de': 'Bogotá', 'es': 'Bogotá', 'ru': 'Богота', 'ar': 'بوجوتا' },
+            'America/Lima': { 'zh-CN': '利马', 'zh-TW': '利馬', 'en': 'Lima', 'ja': 'リマ', 'ko': '리마', 'fr': 'Lima', 'de': 'Lima', 'es': 'Lima', 'ru': 'Лима', 'ar': 'ليما' },
+            'America/Santiago': { 'zh-CN': '圣地亚哥', 'zh-TW': '聖地亞哥', 'en': 'Santiago', 'ja': 'サンティアゴ', 'ko': '산티아고', 'fr': 'Santiago', 'de': 'Santiago', 'es': 'Santiago', 'ru': 'Сантьяго', 'ar': 'سانتياغو' },
+            'Africa/Addis_Ababa': { 'zh-CN': '亚的斯亚贝巴', 'zh-TW': '亞的斯亞貝巴', 'en': 'Addis Ababa', 'ja': 'アディスアベバ', 'ko': '아디스아바바', 'fr': 'Addis-Abeba', 'de': 'Addis Abeba', 'es': 'Adís Abeba', 'ru': 'Аддис-Абеба', 'ar': 'أديس أبابا' }
+        };
+
+        // 获取时区城市的本地化名称
+        function getCityName(tzValue, lang) {
+            const translations = timezoneCityNames[tzValue];
+            if (translations && translations[lang]) return translations[lang];
+            if (translations && translations['en']) return translations['en'];
+            // 回退：从时区标识符提取城市名
+            const parts = tzValue.split('/');
+            return parts[parts.length - 1].replace(/_/g, ' ');
+        }
+
+        // ==================== 时区列表 ====================
+        const timezones = {
+            'Asia': [
+                { value: 'Asia/Shanghai', label: '北京/上海 (UTC+8)' },
+                { value: 'Asia/Tokyo', label: '东京 (UTC+9)' },
+                { value: 'Asia/Seoul', label: '首尔 (UTC+9)' },
+                { value: 'Asia/Singapore', label: '新加坡 (UTC+8)' },
+                { value: 'Asia/Hong_Kong', label: '香港 (UTC+8)' },
+                { value: 'Asia/Taipei', label: '台北 (UTC+8)' },
+                { value: 'Asia/Bangkok', label: '曼谷 (UTC+7)' },
+                { value: 'Asia/Kolkata', label: '新德里 (UTC+5:30)' },
+                { value: 'Asia/Dubai', label: '迪拜 (UTC+4)' },
+                { value: 'Asia/Istanbul', label: '伊斯坦布尔 (UTC+3)' },
+                { value: 'Asia/Jerusalem', label: '耶路撒冷 (UTC+2)' },
+                { value: 'Asia/Tehran', label: '德黑兰 (UTC+3:30)' },
+                { value: 'Asia/Karachi', label: '卡拉奇 (UTC+5)' },
+                { value: 'Asia/Dhaka', label: '达卡 (UTC+6)' },
+                { value: 'Asia/Jakarta', label: '雅加达 (UTC+7)' },
+                { value: 'Asia/Manila', label: '马尼拉 (UTC+8)' },
+                { value: 'Asia/Kuala_Lumpur', label: '吉隆坡 (UTC+8)' },
+                { value: 'Asia/Ho_Chi_Minh', label: '胡志明市 (UTC+7)' },
+                { value: 'Asia/Yangon', label: '仰光 (UTC+6:30)' },
+                { value: 'Asia/Kathmandu', label: '加德满都 (UTC+5:45)' },
+                { value: 'Asia/Colombo', label: '科伦坡 (UTC+5:30)' },
+                { value: 'Asia/Almaty', label: '阿拉木图 (UTC+6)' },
+                { value: 'Asia/Tashkent', label: '塔什干 (UTC+5)' },
+                { value: 'Asia/Baku', label: '巴库 (UTC+4)' },
+                { value: 'Asia/Tbilisi', label: '第比利斯 (UTC+4)' },
+                { value: 'Asia/Yerevan', label: '埃里温 (UTC+4)' },
+                { value: 'Asia/Ashgabat', label: '阿什哈巴德 (UTC+5)' },
+                { value: 'Asia/Dushanbe', label: '杜尚别 (UTC+5)' },
+                { value: 'Asia/Bishkek', label: '比什凯克 (UTC+6)' }
+            ],
+            'Europe': [
+                { value: 'Europe/London', label: '伦敦 (UTC+0)' },
+                { value: 'Europe/Paris', label: '巴黎 (UTC+1)' },
+                { value: 'Europe/Berlin', label: '柏林 (UTC+1)' },
+                { value: 'Europe/Moscow', label: '莫斯科 (UTC+3)' },
+                { value: 'Europe/Rome', label: '罗马 (UTC+1)' },
+                { value: 'Europe/Madrid', label: '马德里 (UTC+1)' },
+                { value: 'Europe/Amsterdam', label: '阿姆斯特丹 (UTC+1)' },
+                { value: 'Europe/Vienna', label: '维也纳 (UTC+1)' },
+                { value: 'Europe/Prague', label: '布拉格 (UTC+1)' },
+                { value: 'Europe/Warsaw', label: '华沙 (UTC+1)' },
+                { value: 'Europe/Stockholm', label: '斯德哥尔摩 (UTC+1)' },
+                { value: 'Europe/Oslo', label: '奥斯陆 (UTC+1)' },
+                { value: 'Europe/Copenhagen', label: '哥本哈根 (UTC+1)' },
+                { value: 'Europe/Helsinki', label: '赫尔辛基 (UTC+2)' },
+                { value: 'Europe/Athens', label: '雅典 (UTC+2)' },
+                { value: 'Europe/Lisbon', label: '里斯本 (UTC+0)' },
+                { value: 'Europe/Dublin', label: '都柏林 (UTC+0)' },
+                { value: 'Europe/Zurich', label: '苏黎世 (UTC+1)' },
+                { value: 'Europe/Brussels', label: '布鲁塞尔 (UTC+1)' },
+                { value: 'Europe/Bucharest', label: '布加勒斯特 (UTC+2)' },
+                { value: 'Europe/Budapest', label: '布达佩斯 (UTC+1)' },
+                { value: 'Europe/Sofia', label: '索非亚 (UTC+2)' },
+                { value: 'Europe/Belgrade', label: '贝尔格莱德 (UTC+1)' },
+                { value: 'Europe/Zagreb', label: '萨格勒布 (UTC+1)' },
+                { value: 'Europe/Ljubljana', label: '卢布尔雅那 (UTC+1)' },
+                { value: 'Europe/Sarajevo', label: '萨拉热窝 (UTC+1)' },
+                { value: 'Europe/Skopje', label: '斯科普里 (UTC+1)' },
+                { value: 'Europe/Tirane', label: '地拉那 (UTC+1)' },
+                { value: 'Europe/Reykjavik', label: '雷克雅未克 (UTC+0)' },
+                { value: 'Europe/Kiev', label: '基辅 (UTC+2)' },
+                { value: 'Europe/Minsk', label: '明斯克 (UTC+3)' },
+                { value: 'Europe/Riga', label: '里加 (UTC+2)' },
+                { value: 'Europe/Vilnius', label: '维尔纽斯 (UTC+2)' },
+                { value: 'Europe/Tallinn', label: '塔林 (UTC+2)' }
+            ],
+            'America': [
+                { value: 'America/New_York', label: '纽约 (UTC-5)' },
+                { value: 'America/Los_Angeles', label: '洛杉矶 (UTC-8)' },
+                { value: 'America/Chicago', label: '芝加哥 (UTC-6)' },
+                { value: 'America/Toronto', label: '多伦多 (UTC-5)' },
+                { value: 'America/Mexico_City', label: '墨西哥城 (UTC-6)' },
+                { value: 'America/Sao_Paulo', label: '圣保罗 (UTC-3)' },
+                { value: 'America/Buenos_Aires', label: '布宜诺斯艾利斯 (UTC-3)' },
+                { value: 'America/Denver', label: '丹佛 (UTC-7)' },
+                { value: 'America/Phoenix', label: '凤凰城 (UTC-7)' },
+                { value: 'America/Anchorage', label: '安克雷奇 (UTC-9)' },
+                { value: 'Pacific/Honolulu', label: '檀香山 (UTC-10)' },
+                { value: 'America/Vancouver', label: '温哥华 (UTC-8)' },
+                { value: 'America/Calgary', label: '卡尔加里 (UTC-7)' },
+                { value: 'America/Winnipeg', label: '温尼伯 (UTC-6)' },
+                { value: 'America/Montreal', label: '蒙特利尔 (UTC-5)' },
+                { value: 'America/Halifax', label: '哈利法克斯 (UTC-4)' },
+                { value: 'America/St_Johns', label: '圣约翰斯 (UTC-3:30)' },
+                { value: 'America/Bogota', label: '波哥大 (UTC-5)' },
+                { value: 'America/Lima', label: '利马 (UTC-5)' },
+                { value: 'America/Santiago', label: '圣地亚哥 (UTC-4)' },
+                { value: 'America/Caracas', label: '加拉加斯 (UTC-4)' },
+                { value: 'America/La_Paz', label: '拉巴斯 (UTC-4)' },
+                { value: 'America/Asuncion', label: '亚松森 (UTC-4)' },
+                { value: 'America/Montevideo', label: '蒙得维的亚 (UTC-3)' },
+                { value: 'America/Guatemala', label: '危地马拉 (UTC-6)' },
+                { value: 'America/Managua', label: '马那瓜 (UTC-6)' },
+                { value: 'America/San_Salvador', label: '圣萨尔瓦多 (UTC-6)' },
+                { value: 'America/Tegucigalpa', label: '特古西加尔巴 (UTC-6)' },
+                { value: 'America/Panama', label: '巴拿马城 (UTC-5)' },
+                { value: 'America/Havana', label: '哈瓦那 (UTC-5)' },
+                { value: 'America/Santo_Domingo', label: '圣多明各 (UTC-4)' },
+                { value: 'America/Port-au-Prince', label: '太子港 (UTC-5)' },
+                { value: 'America/Kingston', label: '金斯顿 (UTC-5)' },
+                { value: 'America/Nassau', label: '拿骚 (UTC-5)' },
+                { value: 'America/Bermuda', label: '百慕大 (UTC-4)' },
+                { value: 'America/Barbados', label: '巴巴多斯 (UTC-4)' },
+                { value: 'America/Aruba', label: '阿鲁巴 (UTC-4)' },
+                { value: 'America/Curacao', label: '库拉索 (UTC-4)' },
+                { value: 'America/Cayenne', label: '卡宴 (UTC-3)' },
+                { value: 'America/Cayman', label: '开曼群岛 (UTC-5)' },
+                { value: 'America/Tortola', label: '托尔托拉 (UTC-4)' }
+            ],
+            'Oceania': [
+                { value: 'Australia/Sydney', label: '悉尼 (UTC+10)' },
+                { value: 'Australia/Melbourne', label: '墨尔本 (UTC+10)' },
+                { value: 'Australia/Brisbane', label: '布里斯班 (UTC+10)' },
+                { value: 'Australia/Perth', label: '珀斯 (UTC+8)' },
+                { value: 'Australia/Adelaide', label: '阿德莱德 (UTC+9:30)' },
+                { value: 'Australia/Darwin', label: '达尔文 (UTC+9:30)' },
+                { value: 'Australia/Hobart', label: '霍巴特 (UTC+10)' },
+                { value: 'Pacific/Auckland', label: '奥克兰 (UTC+12)' },
+                { value: 'Pacific/Chatham', label: '查塔姆群岛 (UTC+12:45)' },
+                { value: 'Pacific/Fiji', label: '斐济 (UTC+12)' },
+                { value: 'Pacific/Port_Moresby', label: '莫尔兹比港 (UTC+10)' },
+                { value: 'Pacific/Guam', label: '关岛 (UTC+10)' },
+                { value: 'Pacific/Saipan', label: '塞班岛 (UTC+10)' },
+                { value: 'Pacific/Tahiti', label: '塔希提 (UTC-10)' },
+                { value: 'Pacific/Honolulu', label: '夏威夷 (UTC-10)' },
+                { value: 'Pacific/Noumea', label: '努美阿 (UTC+11)' },
+                { value: 'Pacific/Vanuatu', label: '瓦努阿图 (UTC+11)' },
+                { value: 'Pacific/Samoa', label: '萨摩亚 (UTC+13)' },
+                { value: 'Pacific/Tongatapu', label: '汤加 (UTC+13)' },
+                { value: 'Pacific/Kiritimati', label: '圣诞岛 (UTC+14)' },
+                { value: 'Pacific/Midway', label: '中途岛 (UTC-11)' },
+                { value: 'Pacific/Pago_Pago', label: '帕果帕果 (UTC-11)' },
+                { value: 'Pacific/Niue', label: '纽埃 (UTC-11)' },
+                { value: 'Pacific/Cook', label: '库克群岛 (UTC-10)' },
+                { value: 'Pacific/Rarotonga', label: '拉罗汤加 (UTC-10)' },
+                { value: 'Pacific/Wallis', label: '瓦利斯 (UTC+12)' },
+                { value: 'Pacific/Funafuti', label: '富纳富提 (UTC+12)' },
+                { value: 'Pacific/Majuro', label: '马朱罗 (UTC+12)' },
+                { value: 'Pacific/Kwajalein', label: '夸贾林 (UTC+12)' },
+                { value: 'Pacific/Nauru', label: '瑙鲁 (UTC+12)' },
+                { value: 'Pacific/Tarawa', label: '塔拉瓦 (UTC+12)' },
+                { value: 'Pacific/Efate', label: '埃法特 (UTC+11)' },
+                { value: 'Pacific/Guadalcanal', label: '瓜达尔卡纳尔 (UTC+11)' },
+                { value: 'Pacific/Ponape', label: '波纳佩 (UTC+11)' },
+                { value: 'Pacific/Kosrae', label: '科斯雷 (UTC+11)' },
+                { value: 'Pacific/Yap', label: '雅浦 (UTC+10)' },
+                { value: 'Pacific/Palau', label: '帕劳 (UTC+9)' }
+            ],
+            'Africa': [
+                { value: 'Africa/Cairo', label: '开罗 (UTC+2)' },
+                { value: 'Africa/Johannesburg', label: '约翰内斯堡 (UTC+2)' },
+                { value: 'Africa/Lagos', label: '拉各斯 (UTC+1)' },
+                { value: 'Africa/Nairobi', label: '内罗毕 (UTC+3)' },
+                { value: 'Africa/Casablanca', label: '卡萨布兰卡 (UTC+1)' },
+                { value: 'Africa/Algiers', label: '阿尔及尔 (UTC+1)' },
+                { value: 'Africa/Tunis', label: '突尼斯 (UTC+1)' },
+                { value: 'Africa/Tripoli', label: '的黎波里 (UTC+2)' },
+                { value: 'Africa/Khartoum', label: '喀土穆 (UTC+2)' },
+                { value: 'Africa/Addis_Ababa', label: '亚的斯亚贝巴 (UTC+3)' },
+                { value: 'Africa/Djibouti', label: '吉布提 (UTC+3)' },
+                { value: 'Africa/Mogadishu', label: '摩加迪沙 (UTC+3)' },
+                { value: 'Africa/Dar_es_Salaam', label: '达累斯萨拉姆 (UTC+3)' },
+                { value: 'Africa/Kampala', label: '坎帕拉 (UTC+3)' },
+                { value: 'Africa/Kigali', label: '基加利 (UTC+2)' },
+                { value: 'Africa/Bujumbura', label: '布琼布拉 (UTC+2)' },
+                { value: 'Africa/Lusaka', label: '卢萨卡 (UTC+2)' },
+                { value: 'Africa/Harare', label: '哈拉雷 (UTC+2)' },
+                { value: 'Africa/Gaborone', label: '哈博罗内 (UTC+2)' },
+                { value: 'Africa/Windhoek', label: '温得和克 (UTC+2)' },
+                { value: 'Africa/Capetown', label: '开普敦 (UTC+2)' },
+                { value: 'Africa/Durban', label: '德班 (UTC+2)' },
+                { value: 'Africa/Maputo', label: '马普托 (UTC+2)' },
+                { value: 'Africa/Mbabane', label: '姆巴巴内 (UTC+2)' },
+                { value: 'Africa/Maseru', label: '马塞卢 (UTC+2)' },
+                { value: 'Africa/Luanda', label: '罗安达 (UTC+1)' },
+                { value: 'Africa/Libreville', label: '利伯维尔 (UTC+1)' },
+                { value: 'Africa/Malabo', label: '马拉博 (UTC+1)' },
+                { value: 'Africa/Sao_Tome', label: '圣多美 (UTC+0)' },
+                { value: 'Africa/Douala', label: '杜阿拉 (UTC+1)' },
+                { value: 'Africa/Libreville', label: '利伯维尔 (UTC+1)' },
+                { value: 'Africa/Brazzaville', label: '布拉柴维尔 (UTC+1)' },
+                { value: 'Africa/Kinshasa', label: '金沙萨 (UTC+1)' },
+                { value: 'Africa/Luanda', label: '罗安达 (UTC+1)' },
+                { value: 'Africa/Abidjan', label: '阿比让 (UTC+0)' },
+                { value: 'Africa/Accra', label: '阿克拉 (UTC+0)' },
+                { value: 'Africa/Bamako', label: '巴马科 (UTC+0)' },
+                { value: 'Africa/Dakar', label: '达喀尔 (UTC+0)' },
+                { value: 'Africa/Nouakchott', label: '努瓦克肖特 (UTC+0)' },
+                { value: 'Africa/Banjul', label: '班珠尔 (UTC+0)' },
+                { value: 'Africa/Bissau', label: '比绍 (UTC+0)' },
+                { value: 'Africa/Conakry', label: '科纳克里 (UTC+0)' },
+                { value: 'Africa/Freetown', label: '弗里敦 (UTC+0)' },
+                { value: 'Africa/Monrovia', label: '蒙罗维亚 (UTC+0)' },
+                { value: 'Africa/Yamoussoukro', label: '亚穆苏克罗 (UTC+0)' },
+                { value: 'Africa/Lome', label: '洛美 (UTC+0)' },
+                { value: 'Africa/Niamey', label: '尼亚美 (UTC+1)' },
+                { value: 'Africa/Kano', label: '卡诺 (UTC+1)' },
+                { value: 'Africa/Porto-Novo', label: '波多诺伏 (UTC+1)' },
+                { value: 'Africa/Ndjamena', label: '恩贾梅纳 (UTC+1)' },
+                { value: 'Africa/Bangui', label: '班吉 (UTC+1)' },
+                { value: 'Africa/Juba', label: '朱巴 (UTC+2)' },
+                { value: 'Africa/Asmera', label: '阿斯马拉 (UTC+3)' },
+                { value: 'Indian/Mauritius', label: '毛里求斯 (UTC+4)' },
+                { value: 'Indian/Reunion', label: '留尼汪 (UTC+4)' },
+                { value: 'Indian/Mayotte', label: '马约特 (UTC+3)' },
+                { value: 'Indian/Seychelles', label: '塞舌尔 (UTC+4)' },
+                { value: 'Indian/Maldives', label: '马尔代夫 (UTC+5)' },
+                { value: 'Indian/Comoro', label: '科摩罗 (UTC+3)' },
+                { value: 'Atlantic/St_Helena', label: '圣赫勒拿 (UTC+0)' },
+                { value: 'Atlantic/Cape_Verde', label: '佛得角 (UTC-1)' },
+                { value: 'Atlantic/Madeira', label: '马德拉 (UTC+0)' },
+                { value: 'Atlantic/Canary', label: '加那利群岛 (UTC+0)' },
+                { value: 'Atlantic/Faroe', label: '法罗群岛 (UTC+0)' },
+                { value: 'Atlantic/Jan_Mayen', label: '扬马延 (UTC+1)' }
+            ]
+        };
+
+        // ==================== 自定义下拉框组件 ====================
+        class CustomSelect {
+            constructor(selectEl) {
+                this.selectEl = selectEl;
+                this.customEl = null;
+                this.triggerEl = null;
+                this.dropdownEl = null;
+                this.valueEl = null;
+                this.isOpen = false;
+                this.init();
+            }
+
+            init() {
+                // 隐藏原生 select
+                this.selectEl.classList.add('native-select-hidden');
+
+                // 创建自定义下拉框容器
+                this.customEl = document.createElement('div');
+                this.customEl.className = 'custom-select';
+
+                // 创建触发器
+                this.triggerEl = document.createElement('div');
+                this.triggerEl.className = 'custom-select-trigger';
+
+                this.valueEl = document.createElement('span');
+                this.valueEl.className = 'custom-select-value';
+
+                const arrowEl = document.createElement('span');
+                arrowEl.className = 'custom-select-arrow';
+                arrowEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+                this.triggerEl.appendChild(this.valueEl);
+                this.triggerEl.appendChild(arrowEl);
+
+                // 创建下拉菜单
+                this.dropdownEl = document.createElement('div');
+                this.dropdownEl.className = 'custom-select-dropdown';
+
+                this.customEl.appendChild(this.triggerEl);
+                this.customEl.appendChild(this.dropdownEl);
+
+                // 插入到原生 select 后面
+                this.selectEl.parentNode.insertBefore(this.customEl, this.selectEl.nextSibling);
+
+                // 渲染选项
+                this.renderOptions();
+                this.updateValue();
+
+                // 绑定事件
+                this.triggerEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.toggle();
+                });
+
+                // 点击外部关闭
+                document.addEventListener('click', (e) => {
+                    if (!this.customEl.contains(e.target)) {
+                        this.close();
+                    }
+                });
+
+                // 监听原生 select 变化
+                this.selectEl.addEventListener('change', () => {
+                    this.updateValue();
+                    this.updateSelected();
+                });
+            }
+
+            renderOptions() {
+                this.dropdownEl.innerHTML = '';
+
+                // 处理 optgroup
+                const optgroups = this.selectEl.querySelectorAll('optgroup');
+                if (optgroups.length > 0) {
+                    optgroups.forEach(group => {
+                        const groupEl = document.createElement('div');
+                        groupEl.className = 'custom-select-optgroup';
+
+                        const labelEl = document.createElement('div');
+                        labelEl.className = 'custom-select-optgroup-label';
+                        labelEl.textContent = group.label;
+                        groupEl.appendChild(labelEl);
+
+                        group.querySelectorAll('option').forEach(option => {
+                            this.createOption(option, groupEl);
+                        });
+
+                        this.dropdownEl.appendChild(groupEl);
+                    });
+                } else {
+                    // 没有 optgroup，直接渲染 option
+                    this.selectEl.querySelectorAll('option').forEach(option => {
+                        this.createOption(option, this.dropdownEl);
+                    });
+                }
+            }
+
+            createOption(option, parent) {
+                const optionEl = document.createElement('div');
+                optionEl.className = 'custom-select-option';
+                optionEl.dataset.value = option.value;
+                optionEl.textContent = option.textContent;
+
+                if (option.selected) {
+                    optionEl.classList.add('selected');
+                }
+
+                optionEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.selectEl.value = option.value;
+                    this.selectEl.dispatchEvent(new Event('change'));
+                    this.close();
+                });
+
+                parent.appendChild(optionEl);
+            }
+
+            updateValue() {
+                const selectedOption = this.selectEl.options[this.selectEl.selectedIndex];
+                if (selectedOption) {
+                    this.valueEl.textContent = selectedOption.textContent;
+                }
+            }
+
+            updateSelected() {
+                this.dropdownEl.querySelectorAll('.custom-select-option').forEach(el => {
+                    el.classList.toggle('selected', el.dataset.value === this.selectEl.value);
+                });
+            }
+
+            toggle() {
+                if (this.isOpen) {
+                    this.close();
+                } else {
+                    this.open();
+                }
+            }
+
+            open() {
+                // 关闭其他所有自定义下拉框
+                document.querySelectorAll('.custom-select.open').forEach(el => {
+                    if (el !== this.customEl) {
+                        el.classList.remove('open');
+                    }
+                });
+                this.customEl.classList.add('open');
+                this.isOpen = true;
+            }
+
+            close() {
+                this.customEl.classList.remove('open');
+                this.isOpen = false;
+            }
+
+            // 重新渲染选项（语言切换时调用）
+            refresh() {
+                this.renderOptions();
+                this.updateValue();
+                this.updateSelected();
+            }
+        }
+
+        // ==================== DOM 元素 ====================
+        const timeEl = document.getElementById('time');
+        const dateEl = document.getElementById('date');
+        const progressEl = document.getElementById('progressFill');
+        const greetingEl = document.getElementById('greeting');
+        const timezoneLabelEl = document.getElementById('timezoneLabel');
+        const langLabelEl = document.getElementById('langLabel');
+        const tzLabelEl = document.getElementById('tzLabel');
+        const languageSelect = document.getElementById('languageSelect');
+        const timezoneSelect = document.getElementById('timezoneSelect');
+        const themeToggle = document.getElementById('themeToggle');
+        const card = document.getElementById('clockCard');
+
+        // ==================== 状态管理 ====================
+        let currentLang = localStorage.getItem('clock_lang') || 'zh-CN';
+        let currentTimezone = localStorage.getItem('clock_timezone') || 'Asia/Shanghai';
+        let isDarkMode = localStorage.getItem('clock_dark') !== 'false'; // 默认深色
+        let currentTheme = localStorage.getItem('clock_theme') || 'theme-aqua';
+
+        // ==================== 初始化时区下拉框 ====================
+        function initTimezoneSelect() {
+            const groups = {
+                'Asia': document.getElementById('tzAsia'),
+                'Europe': document.getElementById('tzEurope'),
+                'America': document.getElementById('tzAmerica'),
+                'Oceania': document.getElementById('tzOceania'),
+                'Africa': document.getElementById('tzAfrica')
+            };
+
+            // 更新区域名称为当前语言
+            updateTimezoneGroupNames();
+
+            for (const [region, tzList] of Object.entries(timezones)) {
+                const group = groups[region];
+                if (!group) continue;
+                tzList.forEach(tz => {
+                    const option = document.createElement('option');
+                    option.value = tz.value;
+                    // 从原始 label 中提取 UTC 偏移量
+                    const utcMatch = tz.label.match(/\(UTC[^\)]*\)/);
+                    const utcOffset = utcMatch ? utcMatch[0] : '';
+                    const cityName = getCityName(tz.value, currentLang);
+                    option.textContent = utcOffset ? `${cityName} ${utcOffset}` : cityName;
+                    group.appendChild(option);
+                });
+            }
+
+            timezoneSelect.value = currentTimezone;
+        }
+
+        // 更新时区选择器的区域名称为当前语言
+        function updateTimezoneGroupNames() {
+            const names = timezoneRegionNames[currentLang] || timezoneRegionNames['en'];
+            const groupIds = {
+                'Asia': 'tzAsia', 'Europe': 'tzEurope', 'America': 'tzAmerica',
+                'Oceania': 'tzOceania', 'Africa': 'tzAfrica'
+            };
+            for (const [region, id] of Object.entries(groupIds)) {
+                const el = document.getElementById(id);
+                if (el && names[region]) {
+                    el.label = names[region];
+                }
+            }
+        }
+
+        // 更新所有时区选项的城市名称为当前语言
+        function updateTimezoneOptions() {
+            const options = timezoneSelect.querySelectorAll('option');
+            options.forEach(option => {
+                const tzValue = option.value;
+                if (!tzValue || tzValue === '') return;
+                // 从原始时区数据中查找 UTC 偏移量
+                let utcOffset = '';
+                for (const [region, tzList] of Object.entries(timezones)) {
+                    const found = tzList.find(tz => tz.value === tzValue);
+                    if (found) {
+                        const match = found.label.match(/\(UTC[^\)]*\)/);
+                        utcOffset = match ? match[0] : '';
+                        break;
+                    }
+                }
+                const cityName = getCityName(tzValue, currentLang);
+                option.textContent = utcOffset ? `${cityName} ${utcOffset}` : cityName;
+            });
+        }
+
+        // ==================== 获取指定时区的时间 ====================
+        function getTimeInTimezone(timezone) {
+            const now = new Date();
+            try {
+                // 使用 Intl.DateTimeFormat 获取指定时区的时间
+                const formatter = new Intl.DateTimeFormat('en-US', {
+                    timeZone: timezone,
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false,
+                    weekday: 'short'
+                });
+                const parts = formatter.formatToParts(now);
+                const get = (type) => parts.find(p => p.type === type)?.value || '0';
+
+                return {
+                    year: parseInt(get('year')),
+                    month: parseInt(get('month')),
+                    day: parseInt(get('day')),
+                    hours: parseInt(get('hour')),
+                    minutes: parseInt(get('minute')),
+                    seconds: parseInt(get('second')),
+                    weekday: get('weekday'),
+                    milliseconds: now.getMilliseconds()
+                };
+            } catch (e) {
+                // 回退到本地时间
+                return {
+                    year: now.getFullYear(),
+                    month: now.getMonth() + 1,
+                    day: now.getDate(),
+                    hours: now.getHours(),
+                    minutes: now.getMinutes(),
+                    seconds: now.getSeconds(),
+                    weekday: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][now.getDay()],
+                    milliseconds: now.getMilliseconds()
+                };
+            }
+        }
+
+        // ==================== 获取时区 UTC 偏移 ====================
+        function getTimezoneOffset(timezone) {
+            try {
+                const now = new Date();
+                const formatter = new Intl.DateTimeFormat('en-US', {
+                    timeZone: timezone,
+                    timeZoneName: 'shortOffset'
+                });
+                const parts = formatter.formatToParts(now);
+                const tzName = parts.find(p => p.type === 'timeZoneName')?.value || '';
+                return tzName;
+            } catch (e) {
+                return '';
+            }
+        }
+
+        // ==================== 更新时钟 ====================
+        function updateClock() {
+            const t = getTimeInTimezone(currentTimezone);
+            const trans = translations[currentLang] || translations['en'];
+
+            // 时间
+            const hh = String(t.hours).padStart(2, '0');
+            const mm = String(t.minutes).padStart(2, '0');
+            const ss = String(t.seconds).padStart(2, '0');
+            timeEl.textContent = `${hh}:${mm}:${ss}`;
+
+            // 时区标签
+            const offset = getTimezoneOffset(currentTimezone);
+            timezoneLabelEl.textContent = `${currentTimezone} (${offset})`;
+
+            // 日期
+            const weekdaysMap = {
+                'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6
+            };
+            const weekdayIndex = weekdaysMap[t.weekday] || 0;
+            const weekdayName = trans.weekdays[weekdayIndex];
+            dateEl.textContent = trans.dateFormat(t.year, t.month, t.day, weekdayName);
+
+            // 秒数进度条
+            const progress = (t.seconds + t.milliseconds / 1000) / 60;
+            progressEl.style.width = `${progress * 100}%`;
+
+            // 问候语
+            const hour = t.hours;
+            let greetingKey = 'night';
+            if (hour >= 5 && hour < 7) greetingKey = 'dawn';
+            else if (hour >= 7 && hour < 11) greetingKey = 'morning';
+            else if (hour >= 11 && hour < 13) greetingKey = 'noon';
+            else if (hour >= 13 && hour < 17) greetingKey = 'afternoon';
+            else if (hour >= 17 && hour < 19) greetingKey = 'dusk';
+            else if (hour >= 19 && hour < 23) greetingKey = 'evening';
+            else greetingKey = 'night';
+            greetingEl.textContent = trans.greetings[greetingKey];
+        }
+
+        // ==================== 应用语言 ====================
+        function applyLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('clock_lang', lang);
+            languageSelect.value = lang;
+
+            const trans = translations[lang] || translations['en'];
+            langLabelEl.textContent = trans.langLabel;
+            tzLabelEl.textContent = trans.tzLabel;
+
+            // 更新时区选择器的区域名称
+            updateTimezoneGroupNames();
+            // 更新所有时区选项的城市名称
+            updateTimezoneOptions();
+
+            // 刷新自定义下拉框显示
+            if (window.refreshCustomSelects) {
+                window.refreshCustomSelects();
+            }
+
+            // 更新 HTML lang 属性
+            document.documentElement.lang = lang;
+
+            // 阿拉伯语等 RTL 语言：只在时钟卡片内部应用，不影响 navbar
+            const card = document.getElementById('clockCard');
+            if (card) {
+                if (lang === 'ar') {
+                    card.classList.add('rtl');
+                    card.dir = 'rtl';
+                } else {
+                    card.classList.remove('rtl');
+                    card.dir = 'ltr';
+                }
+            }
+
+            updateClock();
+        }
+
+        // ==================== 应用深色/浅色模式 ====================
+        function applyDarkMode(dark) {
+            isDarkMode = dark;
+            localStorage.setItem('clock_dark', dark ? 'true' : 'false');
+
+            if (dark) {
+                document.body.classList.remove('light-mode');
+                themeToggle.textContent = '🌙';
+                themeToggle.title = translations[currentLang]?.dark || 'Dark';
+            } else {
+                document.body.classList.add('light-mode');
+                themeToggle.textContent = '☀️';
+                themeToggle.title = translations[currentLang]?.light || 'Light';
+            }
+        }
+
+        // ==================== 应用颜色主题 ====================
+        function applyTheme(theme) {
+            currentTheme = theme;
+            localStorage.setItem('clock_theme', theme);
+
+            // 移除所有主题类
+            card.classList.remove('theme-aqua', 'theme-cyan', 'theme-purple', 'theme-pink',
+                'theme-orange', 'theme-green', 'theme-blue', 'theme-red');
+            // 添加当前主题
+            card.classList.add(theme);
+
+            // 更新颜色点激活状态
+            document.querySelectorAll('.color-dot').forEach(dot => {
+                dot.classList.toggle('active', dot.dataset.theme === theme);
+            });
+        }
+
+        // ==================== 事件绑定 ====================
+        languageSelect.addEventListener('change', (e) => {
+            applyLanguage(e.target.value);
+        });
+
+        timezoneSelect.addEventListener('change', (e) => {
+            currentTimezone = e.target.value;
+            localStorage.setItem('clock_timezone', currentTimezone);
+            updateClock();
+        });
+
+        themeToggle.addEventListener('click', () => {
+            applyDarkMode(!isDarkMode);
+        });
+
+        // 颜色点点击
+        document.querySelectorAll('.color-dot').forEach(dot => {
+            dot.addEventListener('click', function () {
+                applyTheme(this.dataset.theme);
+            });
+        });
+
+        // 键盘快捷键：按 T 切换置顶提示
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 't' || e.key === 'T') {
+                const trans = translations[currentLang] || translations['en'];
+                const msg = document.createElement('div');
+                msg.style.cssText = `
+                    position: fixed;
+                    bottom: 30px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    background: var(--tooltip-bg);
+                    backdrop-filter: blur(10px);
+                    color: var(--text-primary);
+                    padding: 10px 24px;
+                    border-radius: 12px;
+                    font-size: 14px;
+                    z-index: 9999;
+                    transition: opacity 0.5s;
+                    font-family: inherit;
+                `;
+                msg.textContent = trans.tooltip;
+                document.body.appendChild(msg);
+                setTimeout(() => {
+                    msg.style.opacity = '0';
+                    setTimeout(() => msg.remove(), 500);
+                }, 2500);
+            }
+        });
+
+        // ==================== 初始化 ====================
+        initTimezoneSelect();
+        applyLanguage(currentLang);
+        applyDarkMode(isDarkMode);
+        applyTheme(currentTheme);
+        updateClock();
+        setInterval(updateClock, 100);
+
+        // 创建自定义下拉框（必须在选项填充完成后创建）
+        let customLangSelect = null;
+        let customTzSelect = null;
+        setTimeout(() => {
+            customLangSelect = new CustomSelect(languageSelect);
+            customTzSelect = new CustomSelect(timezoneSelect);
+        }, 50);
+
+        // 暴露刷新方法供语言切换时调用
+        window.refreshCustomSelects = function() {
+            if (customLangSelect) customLangSelect.refresh();
+            if (customTzSelect) customTzSelect.refresh();
+        };
+
+        console.log('%c🕐 macOS Clock - Global Edition', 'font-size:20px; font-weight:bold; color:#20B2AA;');
+        console.log('%c支持 20 种语言 + 全球时区 + 深色/浅色模式', 'font-size:12px; color:#888;');
+        console.log('%c按 T 键查看置顶提示', 'font-size:12px; color:#888;');
+    </script>
+
+    <script src="/navbar.js"></script>
+    <script src="/account/auth.js"></script>
+    <script src="/account.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Glass Test</title>
+    <style>
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background: url('/pic/cyberbg.png') center/cover no-repeat fixed;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 40px;
+        font-family: system-ui, -apple-system, sans-serif;
+    }
+    .test-section {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+    }
+    .test-button {
+        padding: 16px 40px;
+        font-size: 18px;
+        cursor: pointer;
+        border: none;
+        /* 不要写 background 或 background-color 这里，让 Liquid Glass 自己控制 */
+        color: white;
+        font-weight: 600;
+    }
+    .test-card {
+        width: 300px;
+        padding: 30px;
+        /* 不要写 background 或 background-color 这里 */
+        min-height: 200px;
+    }
+    /* 删除这两行调试代码：
+       .test-card { background-color: rgba(255,255,255,0.2) !important; }
+       .liquid-glass-warp { display: none !important; }
+    */
+    .test-card h3 {
+        margin: 0 0 10px 0;
+        color: white;
+    }
+    .test-card p {
+        margin: 0;
+        color: rgba(255,255,255,0.9);
+        line-height: 1.6;
+    }
+    h1 {
+        color: white;
+        text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+</style>
+</head>
+<body>
+    <h1>Liquid Glass 测试页面</h1>
+
+    <div class="test-section">
+        <h2 style="color:white;">按钮测试</h2>
+        <button class="test-button lg-button">Log Out</button>
+        <button class="test-button lg-button">另一个按钮</button>
+    </div>
+
+    <div class="test-section">
+        <h2 style="color:white;">卡片测试</h2>
+        <div class="test-card lg-card">
+            <h3>User Info</h3>
+            <p><strong>JD</strong> - John Doe</p>
+            <p>Software Engineer</p>
+            <p>Email: john.doe@example.com</p>
+            <p>Location: San Francisco, CA</p>
+            <p>Joined: March 2023</p>
+        </div>
+    </div>
+
+    <script src="/liquid-glass.js"></script>
+    <script>
+        // 等待页面加载完成后应用 Liquid Glass
+        window.addEventListener('load', function() {
+            setTimeout(function() {
+                // 按钮配置（稳定版参数）
+                applyLiquidGlass('.test-button', {
+                    alpha: 0.15,
+                    blur: 20,
+                    saturation: 150,
+                    cornerRadius: 100,
+                    elasticity: 0.5,
+                    border: true,
+                    highlight: true
+                });
+
+                // 卡片配置（稳定版参数）
+                applyLiquidGlass('.test-card', {
+                    alpha: 0.10,
+                    blur: 32,
+                    saturation: 150,
+                    cornerRadius: 24,
+                    elasticity: 0.3,
+                    border: true,
+                    highlight: true
+                });
+
+                console.log('Liquid Glass applied!');
+
+                // 给卡片添加拖动功能
+                var card = document.querySelector('.test-card');
+                if (card) {
+                    makeDraggable(card);
+                }
+            }, 100);
+        });
+
+        // 拖动功能 - 全程保持 Liquid Glass 效果，只用 transform 移动，不改变 position
+        function makeDraggable(element) {
+            var isDragging = false;
+            var startX, startY;
+            var currentDx = 0, currentDy = 0;
+
+            element.style.cursor = 'grab';
+            element.style.userSelect = 'none';
+            element.style.willChange = 'transform';
+
+            element.addEventListener('mousedown', function(e) {
+                isDragging = true;
+                startX = e.clientX - currentDx;
+                startY = e.clientY - currentDy;
+                element.style.cursor = 'grabbing';
+                element.style.zIndex = '1000';
+                e.preventDefault();
+            });
+
+            document.addEventListener('mousemove', function(e) {
+                if (!isDragging) return;
+                currentDx = e.clientX - startX;
+                currentDy = e.clientY - startY;
+                element.style.transform = 'translate(' + currentDx + 'px, ' + currentDy + 'px)';
+            });
+
+            document.addEventListener('mouseup', function() {
+                if (isDragging) {
+                    isDragging = false;
+                    element.style.cursor = 'grab';
+                    element.style.zIndex = '';
+                }
+            });
+
+            // 触屏支持
+            element.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    startX = e.touches[0].clientX - currentDx;
+                    startY = e.touches[0].clientY - currentDy;
+                    element.style.zIndex = '1000';
+                }
+            }, { passive: true });
+
+            document.addEventListener('touchmove', function(e) {
+                if (!isDragging || e.touches.length !== 1) return;
+                currentDx = e.touches[0].clientX - startX;
+                currentDy = e.touches[0].clientY - startY;
+                element.style.transform = 'translate(' + currentDx + 'px, ' + currentDy + 'px)';
+            }, { passive: true });
+
+            document.addEventListener('touchend', function() {
+                if (isDragging) {
+                    isDragging = false;
+                    element.style.zIndex = '';
+                }
+            });
+        }
+    </script>
+</body>
+</html>
