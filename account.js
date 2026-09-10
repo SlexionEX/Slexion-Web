@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
  *  Slexion Account - 全站登录系统前端
  *  用法：在每个页面 </body> 前、i18n.js 之后引入
  *    <script src="/account.js"></script>
@@ -192,6 +192,62 @@
         xhr.send(form);
     }
 
+    /* ---------- 拖动功能 ---------- */
+    function makeDraggable(el, storageKey, onMove) {
+        var dragging = false, moved = false;
+        var startX, startY, origX, origY;
+        try {
+            var saved = localStorage.getItem(storageKey);
+            if (saved) {
+                var pos = JSON.parse(saved);
+                el.style.left = pos.x + 'px';
+                el.style.top = pos.y + 'px';
+                el.style.right = 'auto';
+                if (onMove) onMove(pos.x, pos.y);
+            }
+        } catch(e) {}
+        function start(e) {
+            var touch = e.touches ? e.touches[0] : e;
+            dragging = true; moved = false;
+            startX = touch.clientX; startY = touch.clientY;
+            var rect = el.getBoundingClientRect();
+            origX = rect.left; origY = rect.top;
+            el.style.transition = 'none';
+            e.preventDefault();
+        }
+        function move(e) {
+            if (!dragging) return;
+            var touch = e.touches ? e.touches[0] : e;
+            var dx = touch.clientX - startX, dy = touch.clientY - startY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            var nx = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, origX + dx));
+            var ny = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, origY + dy));
+            el.style.left = nx + 'px';
+            el.style.top = ny + 'px';
+            el.style.right = 'auto';
+            if (onMove) onMove(nx, ny);
+            e.preventDefault();
+        }
+        function end() {
+            if (!dragging) return;
+            dragging = false;
+            el.style.transition = '';
+            if (moved) {
+                var rect = el.getBoundingClientRect();
+                try { localStorage.setItem(storageKey, JSON.stringify({x: rect.left, y: rect.top})); } catch(e) {}
+                setTimeout(function(){ moved = false; }, 150);
+            }
+        }
+        el.addEventListener('mousedown', start);
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', end);
+        el.addEventListener('touchstart', start, {passive:false});
+        document.addEventListener('touchmove', move, {passive:false});
+        document.addEventListener('touchend', end);
+        el.addEventListener('click', function(e) {
+            if (moved) { e.stopPropagation(); e.preventDefault(); }
+        }, true);
+    }
     /* ---------- 构建 UI ---------- */
     var acctBtn, acctDropdown, modalOverlay;
     // 弹窗元素引用（用于语言切换时更新）
@@ -202,6 +258,7 @@
         acctDropdown = el('div', { class: 'acct-dropdown', id: 'acct-dropdown' });
         document.body.appendChild(acctBtn);
         document.body.appendChild(acctDropdown);
+        makeDraggable(acctBtn, 'slexion_login_pos', function(x, y) { acctDropdown.style.left = x + 'px'; acctDropdown.style.top = (y + acctBtn.offsetHeight + 6) + 'px'; });
         updateButtonUI();
     }
 

@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    Slexion 全站中英文切换脚本（Liquid Glass 主题配套）
    用法：
      1. 在每个页面 </body> 前引入：<script src="/i18n.js"></script>
@@ -105,6 +105,60 @@
         }
     }
 
+    // ---------- 拖动功能 ----------
+    function makeDraggable(el, storageKey) {
+        var dragging = false, moved = false;
+        var startX, startY, origX, origY;
+        try {
+            var saved = localStorage.getItem(storageKey);
+            if (saved) {
+                var pos = JSON.parse(saved);
+                el.style.left = pos.x + 'px';
+                el.style.top = pos.y + 'px';
+                el.style.right = 'auto';
+            }
+        } catch(e) {}
+        function start(e) {
+            var touch = e.touches ? e.touches[0] : e;
+            dragging = true; moved = false;
+            startX = touch.clientX; startY = touch.clientY;
+            var rect = el.getBoundingClientRect();
+            origX = rect.left; origY = rect.top;
+            el.style.transition = 'none';
+            e.preventDefault();
+        }
+        function move(e) {
+            if (!dragging) return;
+            var touch = e.touches ? e.touches[0] : e;
+            var dx = touch.clientX - startX, dy = touch.clientY - startY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            var nx = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, origX + dx));
+            var ny = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, origY + dy));
+            el.style.left = nx + 'px';
+            el.style.top = ny + 'px';
+            el.style.right = 'auto';
+            e.preventDefault();
+        }
+        function end() {
+            if (!dragging) return;
+            dragging = false;
+            el.style.transition = '';
+            if (moved) {
+                var rect = el.getBoundingClientRect();
+                try { localStorage.setItem(storageKey, JSON.stringify({x: rect.left, y: rect.top})); } catch(e) {}
+                setTimeout(function(){ moved = false; }, 150);
+            }
+        }
+        el.addEventListener('mousedown', start);
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', end);
+        el.addEventListener('touchstart', start, {passive:false});
+        document.addEventListener('touchmove', move, {passive:false});
+        document.addEventListener('touchend', end);
+        el.addEventListener('click', function(e) {
+            if (moved) { e.stopPropagation(); e.preventDefault(); }
+        }, true);
+    }
     // ---------- 切换按钮 ----------
     function injectToggle() {
         if (document.getElementById('i18n-toggle')) return;
@@ -117,7 +171,7 @@
             'position:fixed;' +
             'top:' + (hasNav ? '70px' : '16px') + ';' +
             'right:16px;' +
-            'z-index:99999;' +
+            'z-index:10001;' +
             'display:flex;align-items:center;gap:4px;' +
             'padding:6px 12px;border-radius:999px;' +
             'background:rgba(255,255,255,0.08);' +
@@ -131,6 +185,7 @@
             setLang(lang === 'zh' ? 'en' : 'zh');
         });
         document.body.appendChild(d);
+        makeDraggable(d, 'slexion_i18n_pos');
 
         var st = document.createElement('style');
         st.textContent =

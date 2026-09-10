@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -859,13 +859,19 @@
                             let jumped = false;
                             while (jr >= 0 && jr < ROWS && jc >= 0 && jc < COLS) {
                                 const curType = getCellType(jr, jc);
+                                // 跳河落点可以是陆地或陷阱（兽穴除外）
                                 if (curType !== 'river') {
-                                    if (jumped && curType === 'land') {
+                                    if (jumped && (curType === 'land' || curType === 'trap')) {
                                         const target = board[jr][jc];
-                                        if (!target || canEat(piece, target)) moves.push({ row: jr, col: jc, isJump: true });
+                                        // 被陷住的子失去战斗力，任何子（包括同色）都可跳进吃掉
+                                        var targetTrapped = target && trappedPieces.has(jr + ',' + jc);
+                                        if (!target || targetTrapped || (target.color !== piece.color && canEat(piece, target))) {
+                                            moves.push({ row: jr, col: jc, isJump: true });
+                                        }
                                     }
                                     break;
                                 }
+                                // 河流中有子（如老鼠）则不能跳过
                                 if (board[jr][jc] !== null) break;
                                 jumped = true; jr += dr; jc += dc;
                             }
@@ -875,7 +881,11 @@
                 }
                 const target = board[nr][nc];
                 if (target) {
-                    if (target.color !== piece.color && canEat(piece, target)) moves.push({ row: nr, col: nc });
+                    // 被陷住的子失去战斗力，任何子（包括同色）都可走进吃掉
+                    var targetTrapped = trappedPieces.has(nr + ',' + nc);
+                    if (targetTrapped || (target.color !== piece.color && canEat(piece, target))) {
+                        moves.push({ row: nr, col: nc });
+                    }
                 } else {
                     if (targetType === 'den' && isOwnDen(nr, nc, piece.color)) continue;
                     moves.push({ row: nr, col: nc });
@@ -885,7 +895,7 @@
         }
 
         function canEat(attacker, defender) {
-            if (getCellType(defender.row, defender.col) === 'trap') return true;
+            if (trappedPieces.has(defender.row + ',' + defender.col)) return true;
             if (attacker.type === 'RAT' && defender.type === 'ELEPHANT') return true;
             if (attacker.type === 'ELEPHANT' && defender.type === 'RAT') return false;
             return PIECES[attacker.type].rank >= PIECES[defender.type].rank;
@@ -960,8 +970,13 @@
             let msgZh = '✅ 移动成功，轮到 ' + sideName(turn === 'red' ? 'blue' : 'red');
             let msgEn = '✅ Moved, ' + (turn === 'red' ? "Blue" : "Red") + "'s turn";
             if (target) {
-                msgZh = '💥 吃掉了对方的' + pieceName(PIECES[target.type]) + '！';
-                msgEn = '💥 Ate the ' + PIECES[target.type].en + '!';
+                if (target.color === piece.color) {
+                    msgZh = '🔄 替换了被陷住的' + pieceName(PIECES[target.type]) + '！';
+                    msgEn = '🔄 Replaced trapped ' + PIECES[target.type].en + '!';
+                } else {
+                    msgZh = '💥 吃掉了对方的' + pieceName(PIECES[target.type]) + '！';
+                    msgEn = '💥 Ate the ' + PIECES[target.type].en + '!';
+                }
             }
             if (getCellType(row, col) === 'trap') {
                 const trapColor = (row === 0 || row === 1) ? 'blue' : 'red';
@@ -1278,6 +1293,23 @@
                     try { sessionStorage.removeItem('beastplay_loc'); } catch (e) {}
                 }
             }, 200);
+        })();
+
+        // 刷新恢复：若上次在本地/AI游戏中，自动恢复对局
+        (function autoResumeLocalGame() {
+            try {
+                var raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) return;
+                var save = JSON.parse(raw);
+                if (!save || (save.gameMode !== 'local' && save.gameMode !== 'ai')) return;
+                // 延迟一下确保 DOM 就绪
+                setTimeout(function() {
+                    gameMode = save.gameMode;
+                    document.getElementById('exitGameBtn').classList.remove('hidden');
+                    showScreen('gameScreen');
+                    tryRestoreSave();
+                }, 300);
+            } catch (e) {}
         })();
     </script>
 </body>

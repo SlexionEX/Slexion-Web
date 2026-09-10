@@ -182,6 +182,206 @@
         .login-prompt { text-align: center; padding: 24px 0 8px; }
         .login-prompt p { color: #aaa; font-size: 14px; margin-bottom: 20px; }
 
+        /* 设置行 */
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 4px 0;
+        }
+        .setting-info { flex: 1; min-width: 0; }
+        .setting-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #e8e8e8;
+            margin-bottom: 3px;
+        }
+        .setting-desc {
+            font-size: 12px;
+            color: #888;
+            line-height: 1.4;
+        }
+
+        /* ===== Apple WWDC 2025 风格开关 ===== */
+        .apple-switch {
+            position: relative;
+            width: 54px;
+            height: 32px;
+            border: none;
+            padding: 0;
+            margin: 0;
+            background: transparent;
+            cursor: pointer;
+            flex-shrink: 0;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+        }
+        .apple-switch:focus-visible {
+            box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.4);
+            border-radius: 16px;
+        }
+        .apple-switch-track {
+            position: absolute;
+            inset: 0;
+            border-radius: 16px;
+            background: rgba(120, 120, 128, 0.32);
+            transition: background 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+        }
+        /* WWDC 2025: 开启时背景有微妙的渐变光泽 */
+        .apple-switch-track::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), transparent 50%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .apple-switch[aria-checked="true"] .apple-switch-track {
+            background: linear-gradient(135deg, #30D158, #28C840);
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2), inset 0 0 0 0.5px rgba(255, 255, 255, 0.25), 0 2px 8px rgba(48, 209, 88, 0.35);
+        }
+        .apple-switch[aria-checked="true"] .apple-switch-track::before {
+            opacity: 1;
+        }
+        .apple-switch-knob {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #ffffff, #f0f0f0);
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+            will-change: transform;
+        }
+        /* WWDC 2025: 滑块有微妙的内阴影光泽 */
+        .apple-switch-knob::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 6px;
+            right: 6px;
+            height: 10px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0));
+            pointer-events: none;
+        }
+        .apple-switch[aria-checked="true"] .apple-switch-knob {
+            transform: translateX(22px);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        /* 点击时的弹性缩放反馈（WWDC 2025 新增） */
+        .apple-switch:active .apple-switch-knob {
+            transform: scale(0.92);
+        }
+        .apple-switch[aria-checked="true"]:active .apple-switch-knob {
+            transform: translateX(22px) scale(0.92);
+        }
+        /* 减少动画模式下开关本身也用简单过渡 */
+        body.reduce-motion .apple-switch-track,
+        body.reduce-motion .apple-switch-knob,
+        body.reduce-motion .apple-switch-track::before {
+            transition-duration: 0.15s !important;
+            transition-timing-function: linear !important;
+        }
+
+        /* ===== Apple 风格滑块 ===== */
+        .apple-slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 4px 0 8px;
+        }
+        .apple-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(120, 120, 128, 0.32);
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 已填充部分（通过 JS 设置 CSS 变量） */
+        .apple-slider::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: var(--slider-fill, 33%);
+            border-radius: 3px;
+            background: linear-gradient(90deg, #00e5ff, #ff00ff);
+            pointer-events: none;
+            transition: width 0.1s ease;
+        }
+        .apple-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #ffffff, #f0f0f0);
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            cursor: grab;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+            position: relative;
+            z-index: 2;
+        }
+        .apple-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        .apple-slider::-webkit-slider-thumb:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .apple-slider::-moz-range-thumb {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #ffffff, #f0f0f0);
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            cursor: grab;
+            border: none;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .apple-slider::-moz-range-track {
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(120, 120, 128, 0.32);
+        }
+        .apple-slider::-moz-range-progress {
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #00e5ff, #ff00ff);
+        }
+        .apple-slider-value {
+            min-width: 48px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: #00e5ff;
+            font-variant-numeric: tabular-nums;
+            background: rgba(0, 229, 255, 0.1);
+            padding: 4px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 229, 255, 0.25);
+        }
+        .apple-slider-value span {
+            color: #fff;
+        }
+        body.reduce-motion .apple-slider::before,
+        body.reduce-motion .apple-slider::-webkit-slider-thumb {
+            transition: none !important;
+        }
+
         @media (max-width: 480px) {
             .center-card { padding: 24px 18px; }
             .avatar-preview { width: 68px; height: 68px; font-size: 28px; }
@@ -222,6 +422,42 @@
                 <div class="file-name" id="fileName"></div>
 
                 <div class="msg" id="msg"></div>
+
+                <div class="sep"></div>
+
+                <label class="field-label" data-en="Layout">布局</label>
+                <div class="avatar-actions">
+                    <button class="btn btn-ghost" id="resetLayoutBtn" data-en="Reset default layout">恢复默认布局</button>
+                </div>
+                <div class="file-name" data-en="Reset navbar, language toggle and login button positions.">重置导航栏、语言切换和登录按钮的位置。</div>
+
+                <div class="sep"></div>
+
+                <label class="field-label" data-en="Accessibility">辅助功能</label>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-title" data-en="Reduce motion">减少动画</div>
+                        <div class="setting-desc" data-en="Minimize animations across the entire site.">减少全站的动画效果。</div>
+                    </div>
+                    <!-- Apple WWDC 2025 风格开关 -->
+                    <button class="apple-switch" id="reduceMotionSwitch" role="switch" aria-checked="false" aria-label="Reduce motion">
+                        <span class="apple-switch-track">
+                            <span class="apple-switch-knob"></span>
+                        </span>
+                    </button>
+                </div>
+
+                <div class="setting-row" style="margin-top:16px;">
+                    <div class="setting-info">
+                        <div class="setting-title" data-en="Scroll animation speed">滚动动画速度</div>
+                        <div class="setting-desc" data-en="Adjust how fast elements fade in when scrolling.">调整页面滚动时元素淡入出现的速度。</div>
+                    </div>
+                </div>
+                <!-- Apple 风格滑块 -->
+                <div class="apple-slider-wrap">
+                    <input type="range" class="apple-slider" id="fadeSpeedSlider" min="0.2" max="2.0" step="0.1" value="0.8" aria-label="Fade speed">
+                    <div class="apple-slider-value"><span id="fadeSpeedValue">0.8</span>s</div>
+                </div>
             </div>
         </div>
     </div>
@@ -248,6 +484,10 @@
         var fileNameEl = document.getElementById('fileName');
         var msgEl = document.getElementById('msg');
         var goLoginBtn = document.getElementById('goLoginBtn');
+        var resetLayoutBtn = document.getElementById('resetLayoutBtn');
+        var reduceMotionSwitch = document.getElementById('reduceMotionSwitch');
+        var fadeSpeedSlider = document.getElementById('fadeSpeedSlider');
+        var fadeSpeedValue = document.getElementById('fadeSpeedValue');
 
         function showMsg(text, type) {
             msgEl.className = 'msg ' + (type || 'error');
@@ -388,6 +628,91 @@
                 window.location.href = '/accountcenter?login=1';
             }
         });
+
+        // 恢复默认布局
+        if (resetLayoutBtn) {
+            resetLayoutBtn.addEventListener('click', function () {
+                var keys = ['slexion_nav_pos', 'slexion_i18n_pos', 'slexion_login_pos'];
+                var removed = 0;
+                keys.forEach(function (k) {
+                    if (localStorage.getItem(k)) {
+                        localStorage.removeItem(k);
+                        removed++;
+                    }
+                });
+                var msg = removed > 0
+                    ? (window.I18N && I18N.lang === 'en' ? 'Layout reset, reloading...' : '布局已重置，正在刷新...')
+                    : (window.I18N && I18N.lang === 'en' ? 'Already using default layout.' : '已经是默认布局了。');
+                showMsg(msg, removed > 0 ? 'success' : 'warn');
+                if (removed > 0) {
+                    setTimeout(function () { location.reload(); }, 800);
+                }
+            });
+        }
+
+        // 减少动画开关（Apple WWDC 2025 风格）
+        if (reduceMotionSwitch) {
+            // 初始化：从 localStorage 读取状态
+            function applyReduceMotion(enabled) {
+                if (enabled) {
+                    document.body.classList.add('reduce-motion');
+                    reduceMotionSwitch.setAttribute('aria-checked', 'true');
+                } else {
+                    document.body.classList.remove('reduce-motion');
+                    reduceMotionSwitch.setAttribute('aria-checked', 'false');
+                }
+                // 通知全站
+                try {
+                    window.dispatchEvent(new CustomEvent('reducemotionchange', { detail: { enabled: enabled } }));
+                } catch (e) {}
+            }
+
+            var savedReduceMotion = localStorage.getItem('slexion_reduce_motion') === '1';
+            applyReduceMotion(savedReduceMotion);
+
+            // 点击切换
+            reduceMotionSwitch.addEventListener('click', function () {
+                var current = reduceMotionSwitch.getAttribute('aria-checked') === 'true';
+                var next = !current;
+                applyReduceMotion(next);
+                localStorage.setItem('slexion_reduce_motion', next ? '1' : '0');
+                // 触觉反馈（如果支持）
+                if (navigator.vibrate) {
+                    navigator.vibrate(10);
+                }
+            });
+        }
+
+        // 淡入速度滑块
+        if (fadeSpeedSlider) {
+            function applyAnimSpeed(speed) {
+                speed = parseFloat(speed);
+                if (isNaN(speed) || speed < 0.2) speed = 0.8;
+                fadeSpeedSlider.value = speed;
+                fadeSpeedValue.textContent = speed.toFixed(1);
+                // 设置全站动画速度 CSS 变量
+                document.documentElement.style.setProperty('--anim-duration', speed + 's');
+                // 更新滑块填充百分比
+                var min = parseFloat(fadeSpeedSlider.min);
+                var max = parseFloat(fadeSpeedSlider.max);
+                var pct = ((speed - min) / (max - min)) * 100;
+                fadeSpeedSlider.style.setProperty('--slider-fill', pct + '%');
+                // 通知全站
+                try {
+                    window.dispatchEvent(new CustomEvent('animspeedchange', { detail: { speed: speed } }));
+                } catch (e) {}
+            }
+
+            // 初始化：从 localStorage 读取
+            var savedSpeed = localStorage.getItem('slexion_anim_speed');
+            applyAnimSpeed(savedSpeed || 0.8);
+
+            // 滑块变化
+            fadeSpeedSlider.addEventListener('input', function () {
+                applyAnimSpeed(fadeSpeedSlider.value);
+                localStorage.setItem('slexion_anim_speed', fadeSpeedSlider.value);
+            });
+        }
 
         // 初始化
         fetchSession().then(render);

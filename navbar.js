@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
  *  Slexion 全站悬浮 Liquid Glass 导航栏
  *  用法：在每个页面 </body> 前、i18n.js 之前引入
  *    <script src="/navbar.js"></script>
@@ -6,6 +6,16 @@
  * ============================================================ */
 (function () {
     'use strict';
+    /* ---------- 自动注入全站动画 ---------- */
+    (function loadAnimations() {
+        if (window.__animationsLoaded) return;
+        window.__animationsLoaded = true;
+        var s = document.createElement('script');
+        s.src = '/animations.js';
+        s.defer = true;
+        document.head.appendChild(s);
+    })();
+
 
     /* ---------- 导航项（中英） ---------- */
     var NAV_ITEMS = [
@@ -32,8 +42,10 @@
         '  border-radius:999px;',
         '  box-shadow:0 8px 32px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.28),inset 0 -1px 0 rgba(0,0,0,0.10);',
         '  z-index:10000;',
-        '  max-width:96vw;',
-        '  overflow:visible;',
+        '  max-width:calc(100vw - 180px);',
+        '  overflow-x:auto;overflow-y:hidden;',
+        '  scrollbar-width:none;',
+        '  -webkit-overflow-scrolling:touch;',
         '}',
         '.glass-nav::-webkit-scrollbar{display:none;}',
         '.glass-nav a{',
@@ -60,9 +72,13 @@
         '  box-shadow:0 4px 16px rgba(0,229,255,0.35);',
         '}',
         'body.glass-nav-loaded{padding-top:76px;}',
-        '@media (max-width:640px){',
-        '  .glass-nav{top:10px;gap:2px;padding:6px 8px;}',
+        '@media (max-width:900px){',
+        '  .glass-nav{gap:2px;padding:6px 8px;}',
         '  .glass-nav a{padding:7px 14px;font-size:13px;}',
+        '}',
+        '@media (max-width:640px){',
+        '  .glass-nav{top:10px;gap:1px;padding:5px 6px;max-width:calc(100vw - 140px);}',
+        '  .glass-nav a{padding:6px 10px;font-size:12px;}',
         '  body.glass-nav-loaded{padding-top:68px;}',
         '}',
         '/* ===== 全站全局圆角 ===== */',
@@ -99,6 +115,66 @@
         'label:hover{cursor:pointer;}',
     ].join('\n');
 
+    /* ---------- 通用拖动函数 ---------- */
+    function makeDraggable(el, storageKey, onMove) {
+        var dragging = false, moved = false;
+        var startX, startY, origX, origY;
+        try {
+            var saved = localStorage.getItem(storageKey);
+            if (saved) {
+                var pos = JSON.parse(saved);
+                el.style.left = pos.x + 'px';
+                el.style.top = pos.y + 'px';
+                el.style.transform = 'none';
+                el.style.right = 'auto';
+                if (onMove) onMove(pos.x, pos.y);
+            }
+        } catch(e) {}
+        function start(e) {
+            var touch = e.touches ? e.touches[0] : e;
+            dragging = true; moved = false;
+            startX = touch.clientX; startY = touch.clientY;
+            var rect = el.getBoundingClientRect();
+            origX = rect.left; origY = rect.top;
+            el.style.transition = 'none';
+            el.style.cursor = 'grabbing';
+            e.preventDefault();
+        }
+        function move(e) {
+            if (!dragging) return;
+            var touch = e.touches ? e.touches[0] : e;
+            var dx = touch.clientX - startX, dy = touch.clientY - startY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            var nx = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, origX + dx));
+            var ny = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, origY + dy));
+            el.style.left = nx + 'px';
+            el.style.top = ny + 'px';
+            el.style.transform = 'none';
+            el.style.right = 'auto';
+            if (onMove) onMove(nx, ny);
+            e.preventDefault();
+        }
+        function end() {
+            if (!dragging) return;
+            dragging = false;
+            el.style.transition = '';
+            el.style.cursor = '';
+            if (moved) {
+                var rect = el.getBoundingClientRect();
+                try { localStorage.setItem(storageKey, JSON.stringify({x: rect.left, y: rect.top})); } catch(e) {}
+                setTimeout(function(){ moved = false; }, 150);
+            }
+        }
+        el.addEventListener('mousedown', start);
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', end);
+        el.addEventListener('touchstart', start, {passive:false});
+        document.addEventListener('touchmove', move, {passive:false});
+        document.addEventListener('touchend', end);
+        el.addEventListener('click', function(e) {
+            if (moved) { e.stopPropagation(); e.preventDefault(); }
+        }, true);
+    }
     var styleEl = document.createElement('style');
     styleEl.textContent = css;
     document.head.appendChild(styleEl);
@@ -173,6 +249,7 @@
         if (document.body) {
             document.body.insertBefore(nav, document.body.firstChild);
             document.body.classList.add('glass-nav-loaded');
+            makeDraggable(nav, 'slexion_nav_pos');
             // 注入底部版权
             injectFooter();
         } else {
