@@ -84,19 +84,29 @@
             background:linear-gradient(180deg,rgba(255,255,255,0.09),transparent);
             pointer-events:none;
         }
-        .cyber-btn{
-            background:#0ff;
-            color:#000;
-            padding:12px 24px;
-            margin-top:15px;
-            text-decoration:none;
-            font-weight:bold;
-            border:none;
-            cursor:pointer;
-            display:inline-block;
-            position:relative;
-            z-index:10;
-        }
+.cyber-btn{
+    background: rgba(0,0,0,0.35);
+    animation: neonPulse 2.5s infinite alternate;
+    border: 1px solid rgba(0,255,255,0.5);
+    color:#0ff;
+    padding:12px 24px;
+    margin-top:15px;
+    text-decoration:none;
+    font-weight:bold;
+    cursor:pointer;
+    display:inline-block;
+    position:relative;
+    z-index:10;
+    border-radius:14px;
+    transition: 0.25s ease;
+    box-shadow: 0 0 8px rgba(0,255,255,0.4);
+}
+.cyber-btn:hover {
+    background: rgba(0,255,255,0.12);
+    box-shadow: 0 0 18px rgba(0,255,255,0.7);
+}
+
+
     </style>
 </head>
 <body>
@@ -114,11 +124,6 @@
         <a href="https://slexion.com/download/msi/ST1.8x64setup.exe" class="cyber-btn">DOWNLOAD TOOLKIT</a>
     </div>
 
-    <div class="card">
-        <h3>Slexion Browser</h3>
-        <p data-en="A browser built with Qt Widgets & QWebEngine, no ads.">使用Qt Widgets，QWebEngine做的浏览器没有广告</p>
-        <a href="/browser" class="cyber-btn" data-en="About Slexion Browser">关于Slexion Browser</a>
-    </div>
 </div>
 
 <script src="/navbar.js"></script>

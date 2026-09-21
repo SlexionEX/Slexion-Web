@@ -167,6 +167,35 @@
             word-break: break-all;
         }
 
+        /* 绑定邮箱 */
+        .email-bind-section {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            align-items: center;
+        }
+        .email-input-wrap {
+            flex: 1;
+        }
+        .email-input {
+            width: 100%;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .email-input:focus {
+            border-color: #00e5ff;
+        }
+        .email-input::placeholder {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
         .msg {
             padding: 10px 14px;
             border-radius: 10px;
@@ -382,6 +411,54 @@
             transition: none !important;
         }
 
+        /* ===== UI 材质选择按钮 ===== */
+        .material-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .material-btn {
+            padding: 14px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.06);
+            color: #d4d4d4;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .material-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-2px);
+            border-color: rgba(0, 229, 255, 0.35);
+        }
+        .material-btn:active {
+            transform: translateY(0) scale(0.98);
+        }
+        .material-btn.active {
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(255, 0, 255, 0.2));
+            border-color: rgba(0, 229, 255, 0.5);
+            color: #fff;
+            box-shadow: 0 4px 16px rgba(0, 229, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+        .material-btn.active::after {
+            content: '✓';
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            font-size: 12px;
+            color: #00e5ff;
+            font-weight: 700;
+        }
+        body.reduce-motion .material-btn {
+            transition: none !important;
+        }
+
         @media (max-width: 480px) {
             .center-card { padding: 24px 18px; }
             .avatar-preview { width: 68px; height: 68px; font-size: 28px; }
@@ -411,6 +488,14 @@
                     </div>
                 </div>
 
+                <!-- 绑定邮箱区域 -->
+                <div class="email-bind-section" id="emailBindSection" style="display:none;">
+                    <div class="email-input-wrap">
+                        <input type="email" id="emailInput" class="email-input" placeholder="your@email.com" data-placeholder-en="your@email.com">
+                    </div>
+                    <button class="btn btn-primary" id="bindEmailBtn" data-en="Bind email">绑定邮箱</button>
+                </div>
+
                 <div class="sep"></div>
 
                 <label class="field-label" data-en="Avatar (PNG / JPG / GIF / WEBP, max 1MB)">头像（PNG / JPG / GIF / WEBP，最大 1MB）</label>
@@ -430,6 +515,14 @@
                     <button class="btn btn-ghost" id="resetLayoutBtn" data-en="Reset default layout">恢复默认布局</button>
                 </div>
                 <div class="file-name" data-en="Reset navbar, language toggle and login button positions.">重置导航栏、语言切换和登录按钮的位置。</div>
+
+                <div class="sep"></div>
+
+                <label class="field-label" data-en="Cache">缓存</label>
+                <div class="avatar-actions">
+                    <button class="btn btn-ghost" id="clearCacheBtn" data-en="Clear cache & reload">清除缓存并刷新</button>
+                </div>
+                <div class="file-name" data-en="Clear browser cache and force reload to see latest changes.">清除浏览器缓存并强制刷新，查看最新改动。</div>
 
                 <div class="sep"></div>
 
@@ -457,6 +550,42 @@
                 <div class="apple-slider-wrap">
                     <input type="range" class="apple-slider" id="fadeSpeedSlider" min="0.2" max="2.0" step="0.1" value="0.8" aria-label="Fade speed">
                     <div class="apple-slider-value"><span id="fadeSpeedValue">0.8</span>s</div>
+                </div>
+
+                <div class="sep"></div>
+
+                <label class="field-label" data-en="UI Material">UI 材质</label>
+                
+                <!-- 材质选择按钮组 -->
+                <div class="material-grid">
+                    <button class="material-btn active" data-material="acrylic" data-en="Acrylic">Acrylic</button>
+                    <button class="material-btn" data-material="mica" data-en="Mica">Mica</button>
+                    <button class="material-btn" data-material="aero" data-en="Aero">Aero</button>
+                    <button class="material-btn" data-material="liquidglass" data-en="Liquid Glass">Liquid Glass</button>
+                </div>
+
+                <!-- 透明度滑块（Mica 材质时隐藏） -->
+                <div class="setting-row material-param" style="margin-top:16px;">
+                    <div class="setting-info">
+                        <div class="setting-title" data-en="Opacity (current material)">透明度（当前材质）</div>
+                        <div class="setting-desc" data-en="Adjust current material transparency level.">调整当前材质的透明程度。</div>
+                    </div>
+                </div>
+                <div class="apple-slider-wrap material-param">
+                    <input type="range" class="apple-slider" id="opacitySlider" min="10" max="95" step="5" value="72" aria-label="Opacity">
+                    <div class="apple-slider-value"><span id="opacityValue">72</span>%</div>
+                </div>
+
+                <!-- 模糊滑块（Mica 材质时隐藏） -->
+                <div class="setting-row material-param" style="margin-top:16px;">
+                    <div class="setting-info">
+                        <div class="setting-title" data-en="Blur (current material)">模糊强度（当前材质）</div>
+                        <div class="setting-desc" data-en="Adjust current material backdrop blur amount.">调整当前材质的背景模糊程度。</div>
+                    </div>
+                </div>
+                <div class="apple-slider-wrap material-param">
+                    <input type="range" class="apple-slider" id="blurSlider" min="0" max="60" step="2" value="24" aria-label="Blur">
+                    <div class="apple-slider-value"><span id="blurValue">24</span>px</div>
                 </div>
             </div>
         </div>
@@ -488,6 +617,14 @@
         var reduceMotionSwitch = document.getElementById('reduceMotionSwitch');
         var fadeSpeedSlider = document.getElementById('fadeSpeedSlider');
         var fadeSpeedValue = document.getElementById('fadeSpeedValue');
+        var materialBtns = document.querySelectorAll('.material-btn');
+        var opacitySlider = document.getElementById('opacitySlider');
+        var opacityValue = document.getElementById('opacityValue');
+        var blurSlider = document.getElementById('blurSlider');
+        var blurValue = document.getElementById('blurValue');
+        var emailBindSection = document.getElementById('emailBindSection');
+        var emailInput = document.getElementById('emailInput');
+        var bindEmailBtn = document.getElementById('bindEmailBtn');
 
         function showMsg(text, type) {
             msgEl.className = 'msg ' + (type || 'error');
@@ -537,6 +674,13 @@
             userNameEl.textContent = state.username;
             userEmailEl.textContent = state.email || (window.I18N && I18N.lang === 'en' ? 'No email bound' : '未绑定邮箱');
             renderAvatar(state.avatar);
+            
+            // 绑定邮箱区域显示/隐藏
+            if (state.email) {
+                emailBindSection.style.display = 'none';
+            } else {
+                emailBindSection.style.display = 'flex';
+            }
         }
 
         // 选择图片：前端预检大小
@@ -620,6 +764,54 @@
             });
         });
 
+        // 绑定邮箱
+        if (bindEmailBtn) {
+            bindEmailBtn.addEventListener('click', function () {
+                var email = emailInput.value.trim();
+                if (!email) {
+                    showMsg(window.I18N && I18N.lang === 'en' ? 'Please enter your email address.' : '请输入邮箱地址。', 'warn');
+                    return;
+                }
+                // 简单邮箱格式验证
+                var emailReg = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (!emailReg.test(email)) {
+                    showMsg(window.I18N && I18N.lang === 'en' ? 'Invalid email format.' : '邮箱格式不正确。', 'warn');
+                    return;
+                }
+
+                bindEmailBtn.disabled = true;
+                bindEmailBtn.textContent = window.I18N && I18N.lang === 'en' ? 'Binding...' : '绑定中...';
+                clearMsg();
+
+                var fd = new FormData();
+                fd.append('email', email);
+                fd.append('csrf_token', state.csrf);
+
+                fetch('/account/bind_email.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: fd
+                })
+                .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+                .then(function (res) {
+                    if (res.data.success) {
+                        state.email = email;
+                        render();
+                        showMsg(res.data.message || (window.I18N && I18N.lang === 'en' ? 'Email bound successfully.' : '邮箱绑定成功。'), 'success');
+                    } else {
+                        showMsg(res.data.error || (window.I18N && I18N.lang === 'en' ? 'Bind failed.' : '绑定失败。'), 'error');
+                    }
+                })
+                .catch(function () {
+                    showMsg(window.I18N && I18N.lang === 'en' ? 'Network error, please retry.' : '网络错误，请稍后重试', 'error');
+                })
+                .finally(function () {
+                    bindEmailBtn.disabled = false;
+                    bindEmailBtn.textContent = window.I18N && I18N.lang === 'en' ? 'Bind email' : '绑定邮箱';
+                });
+            });
+        }
+
         // 去登录
         goLoginBtn.addEventListener('click', function () {
             if (window.openLoginModal) {
@@ -647,6 +839,94 @@
                 if (removed > 0) {
                     setTimeout(function () { location.reload(); }, 800);
                 }
+            });
+        }
+
+        // 清除缓存并强制刷新
+        var clearCacheBtn = document.getElementById('clearCacheBtn');
+        if (clearCacheBtn) {
+            clearCacheBtn.addEventListener('click', function () {
+                clearCacheBtn.disabled = true;
+                clearCacheBtn.textContent = window.I18N && I18N.lang === 'en' ? 'Clearing...' : '清除中...';
+                showMsg(window.I18N && I18N.lang === 'en' ? 'Clearing cache...' : '正在清除缓存...', 'success');
+
+                // 保存用户设置（材质、动画速度等）
+                var savedSettings = {};
+                var keysToKeep = [
+                    'slexion_material',
+                    'slexion_mat_acrylic',
+                    'slexion_mat_mica',
+                    'slexion_mat_aero',
+                    'slexion_mat_liquidglass',
+                    'slexion_anim_speed',
+                    'slexion_reduce_motion',
+                    'slexion_nav_pos',
+                    'slexion_i18n_pos',
+                    'slexion_login_pos'
+                ];
+                keysToKeep.forEach(function (k) {
+                    savedSettings[k] = localStorage.getItem(k);
+                });
+
+                // 清除所有 localStorage
+                localStorage.clear();
+
+                // 恢复用户设置
+                Object.keys(savedSettings).forEach(function (k) {
+                    if (savedSettings[k] !== null) {
+                        localStorage.setItem(k, savedSettings[k]);
+                    }
+                });
+
+                // 清除 sessionStorage
+                sessionStorage.clear();
+
+                // 强制绕过 HTTP 缓存：
+                // 浏览器的 localStorage/CacheStorage 清理碰不到磁盘 HTTP 缓存，
+                // 单纯给页面 URL 加 ?v= 也只刷新文档本身，子资源（navbar.js 等）仍走旧缓存。
+                // 正确做法：用 fetch cache:'reload' 重新拉取关键资源，强制刷新 HTTP 缓存条目。
+                var assets = [
+                    window.location.pathname,
+                    '/navbar.js',
+                    '/animations.js',
+                    '/material.js',
+                    '/liquid-glass.js',
+                    '/i18n.js',
+                    '/account.js',
+                    '/account/auth.js'
+                ];
+                var fetchAll = Promise.all(assets.map(function (u) {
+                    // 注意：必须用原始 URL（不加参数）fetch cache:'reload'，
+                    // 这样才会覆盖 HTTP 缓存里同 URL 的旧条目；加参数只会新建条目
+                    return fetch(u, {
+                        cache: 'reload',
+                        credentials: 'same-origin'
+                    }).catch(function () { /* 单个失败不阻塞 */ });
+                }));
+
+                // 等待 Cache Storage / Service Worker 清理完成，再一起刷新
+                var cleanupDone = Promise.resolve();
+                if (window.caches) {
+                    cleanupDone = cleanupDone.then(function () {
+                        return caches.keys().then(function (names) {
+                            return Promise.all(names.map(function (name) { return caches.delete(name); }));
+                        }).catch(function () {});
+                    });
+                }
+                if (navigator.serviceWorker) {
+                    cleanupDone = cleanupDone.then(function () {
+                        return navigator.serviceWorker.getRegistrations().then(function (regs) {
+                            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+                        }).catch(function () {});
+                    });
+                }
+
+                Promise.all([fetchAll, cleanupDone]).then(function () {
+                    window.location.replace(window.location.pathname + '?v=' + Date.now());
+                }).catch(function () {
+                    // 兜底：即使刷新缓存失败也照常刷新页面
+                    window.location.replace(window.location.pathname + '?v=' + Date.now());
+                });
             });
         }
 
@@ -711,6 +991,146 @@
             fadeSpeedSlider.addEventListener('input', function () {
                 applyAnimSpeed(fadeSpeedSlider.value);
                 localStorage.setItem('slexion_anim_speed', fadeSpeedSlider.value);
+            });
+        }
+
+        // ===== UI 材质设置 =====
+        // 材质默认参数
+        var materialDefaults = {
+            acrylic: { opacity: 72, blur: 24 },
+            mica: { opacity: 60, blur: 12 },
+            aero: { opacity: 50, blur: 32 },
+            liquidglass: { opacity: 15, blur: 8 }
+        };
+
+        // 获取材质参数（每个材质独立保存）
+        function getMaterialParams(material) {
+            var saved = localStorage.getItem('slexion_mat_' + material);
+            if (saved) {
+                try {
+                    var parsed = JSON.parse(saved);
+                    var merged = { ...materialDefaults[material], ...parsed };
+                    // liquidglass 旧参数迁移：旧默认 blur=40 与 OS26 引擎不匹配
+                    if (material === 'liquidglass' && merged.blur > 20) {
+                        merged = { ...materialDefaults[material] };
+                        localStorage.setItem('slexion_mat_' + material, JSON.stringify(merged));
+                    }
+                    return merged;
+                } catch (e) {}
+            }
+            return { ...materialDefaults[material] };
+        }
+
+        // 保存材质参数
+        function saveMaterialParams(material, params) {
+            localStorage.setItem('slexion_mat_' + material, JSON.stringify(params));
+        }
+
+        var currentMaterial = localStorage.getItem('slexion_material') || 'acrylic';
+        var currentParams = getMaterialParams(currentMaterial);
+
+        function updateSliderUI(opacity, blur) {
+            // 更新滑块值
+            if (opacitySlider) {
+                opacitySlider.value = opacity;
+                opacityValue.textContent = opacity;
+                var oMin = parseFloat(opacitySlider.min);
+                var oMax = parseFloat(opacitySlider.max);
+                var oPct = ((opacity - oMin) / (oMax - oMin)) * 100;
+                opacitySlider.style.setProperty('--slider-fill', oPct + '%');
+            }
+            if (blurSlider) {
+                blurSlider.value = blur;
+                blurValue.textContent = blur;
+                var bMin = parseFloat(blurSlider.min);
+                var bMax = parseFloat(blurSlider.max);
+                var bPct = ((blur - bMin) / (bMax - bMin)) * 100;
+                blurSlider.style.setProperty('--slider-fill', bPct + '%');
+            }
+        }
+
+        function applyMaterial(material, params) {
+            // 更新按钮状态
+            materialBtns.forEach(function(btn) {
+                if (btn.dataset.material === material) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            // Mica 材质时隐藏参数滑块
+            var materialParams = document.querySelectorAll('.material-param');
+            if (material === 'mica') {
+                materialParams.forEach(function(el) {
+                    el.style.display = 'none';
+                });
+            } else {
+                materialParams.forEach(function(el) {
+                    el.style.display = '';
+                });
+            }
+
+            // 更新滑块 UI
+            updateSliderUI(params.opacity, params.blur);
+
+            // 通知全站（带上 material，让 material.js / liquid-glass.js 实时切换材质）
+            try {
+                window.dispatchEvent(new CustomEvent('materialchange', { 
+                    detail: { material: material, opacity: params.opacity, blur: params.blur } 
+                }));
+            } catch (e) {}
+        }
+
+        // 初始化材质设置
+        applyMaterial(currentMaterial, currentParams);
+
+        // 材质按钮点击（切换材质，加载该材质的参数）
+        materialBtns.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var material = btn.dataset.material;
+                currentMaterial = material;
+                localStorage.setItem('slexion_material', material);
+                
+                // 加载该材质保存的参数
+                currentParams = getMaterialParams(material);
+                
+                applyMaterial(material, currentParams);
+                if (navigator.vibrate) navigator.vibrate(10);
+            });
+        });
+
+        // 透明度滑块（只调整当前材质的参数）
+        if (opacitySlider) {
+            opacitySlider.addEventListener('input', function() {
+                var opacity = parseInt(opacitySlider.value);
+                currentParams.opacity = opacity;
+                saveMaterialParams(currentMaterial, currentParams);
+                updateSliderUI(opacity, currentParams.blur);
+                
+                // 通知全站更新
+                try {
+                    window.dispatchEvent(new CustomEvent('materialchange', { 
+                        detail: { opacity: opacity, blur: currentParams.blur } 
+                    }));
+                } catch (e) {}
+            });
+        }
+
+        // 模糊滑块（只调整当前材质的参数）
+        if (blurSlider) {
+            blurSlider.addEventListener('input', function() {
+                var blur = parseInt(blurSlider.value);
+                currentParams.blur = blur;
+                saveMaterialParams(currentMaterial, currentParams);
+                updateSliderUI(currentParams.opacity, blur);
+                
+                // 通知全站更新
+                try {
+                    window.dispatchEvent(new CustomEvent('materialchange', { 
+                        detail: { opacity: currentParams.opacity, blur: blur } 
+                    }));
+                } catch (e) {}
             });
         }
 

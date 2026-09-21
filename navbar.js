@@ -6,23 +6,67 @@
  * ============================================================ */
 (function () {
     'use strict';
+    /* ---------- 资源版本号：更新注入的脚本后必须同步递增，绕过浏览器 12h 缓存 ---------- */
+    var ASSET_VER = '20260921.1';
+
     /* ---------- 自动注入全站动画 ---------- */
     (function loadAnimations() {
         if (window.__animationsLoaded) return;
         window.__animationsLoaded = true;
         var s = document.createElement('script');
-        s.src = '/animations.js';
+        s.src = '/animations.js?v=' + ASSET_VER;
+        s.defer = true;
+        document.head.appendChild(s);
+    })();
+
+    /* ---------- 自动注入全站 UI 材质系统 ---------- */
+    (function loadMaterialSystem() {
+        if (window.__materialSystemLoaded) return;
+        window.__materialSystemLoaded = true;
+        var s = document.createElement('script');
+        s.src = '/material.js?v=' + ASSET_VER;
+        s.defer = true;
+        document.head.appendChild(s);
+    })();
+
+    /* ---------- 自动注入 OS26 Liquid Glass 引擎（材质为 liquidglass 时激活） ---------- */
+    (function loadLiquidGlass() {
+        if (window.__lg26Loaded) return;
+        window.__lg26Loaded = true;
+        var s = document.createElement('script');
+        s.src = '/liquid-glass.js?v=' + ASSET_VER;
+        s.defer = true;
+        document.head.appendChild(s);
+    })();
+
+    /* ---------- 自动注入光标光效（Win10 风格：光斑跟随 + 近距控件发光，仅鼠标设备） ---------- */
+    (function loadCursorGlow() {
+        if (window.__cursorGlowLoaded) return;
+        window.__cursorGlowLoaded = true;
+        var s = document.createElement('script');
+        s.src = '/cursor-glow.js?v=' + ASSET_VER;
+        s.defer = true;
+        document.head.appendChild(s);
+    })();
+
+    /* ---------- 自动注入通用弹窗拖动（全站弹窗可拖动，鼠标+触屏） ---------- */
+    (function loadDraggable() {
+        if (window.__draggableLoaded) return;
+        window.__draggableLoaded = true;
+        var s = document.createElement('script');
+        s.src = '/draggable.js?v=' + ASSET_VER;
         s.defer = true;
         document.head.appendChild(s);
     })();
 
 
+
     /* ---------- 导航项（中英） ---------- */
     var NAV_ITEMS = [
         { href: '/home',          zh: '主页',       en: 'Home' },
+        { href: '/products',      zh: '产品',       en: 'Products' },
         { href: '/vlog',          zh: 'VLOG',       en: 'VLOG' },
         { href: '/feedback',      zh: '反馈',       en: 'Feedback' },
-        { href: '/browser',       zh: '关于浏览器', en: 'About Browser' },
         { href: '/games',         zh: '小游戏',     en: 'Games' },
         { href: '/clock',         zh: '时钟',       en: 'Clock' },
         { href: '/accountcenter', zh: '用户中心',   en: 'User Center' },
@@ -59,10 +103,12 @@
         '  white-space:nowrap;',
         '  transition:background .25s ease,color .25s ease,box-shadow .25s ease,transform .28s cubic-bezier(.34,1.56,.64,1);',
         '}',
+        '@media (hover:hover) and (pointer:fine){',
         '.glass-nav a:hover{',
         '  background:rgba(255,255,255,0.14);',
         '  color:#fff;',
         '  transform:scale(1.06);',
+        '}',
         '}',
         '.glass-nav a:active{transform:scale(0.96);}',
         '.glass-nav a.active{',
@@ -100,17 +146,29 @@
         '/* ===== flex 布局页面页脚修复（防止被挤到一侧） ===== */',
         'body.footer-flex-fix{flex-wrap:wrap;}',
         'body.footer-flex-fix .site-footer{flex-basis:100%;flex-shrink:0;}',
-        '/* ===== 全站控件 hover 弹性放大 ===== */',
+        '/* ===== 触屏优化：去点击高亮 + 消除双击缩放延迟 ===== */',
+        'html{-webkit-tap-highlight-color:transparent;}',
+        'a, button, [role=button], input, select, textarea, label { touch-action: manipulation; }',
+        '/* ===== 全站控件 hover 弹性放大（仅鼠标设备；触屏 :hover 会粘住不放） ===== */',
+        '@media (hover:hover) and (pointer:fine){',
         'button:hover,.btn:hover,.card:hover,.panel:hover,.box:hover,.item:hover,.tab:hover,.chip:hover,.icon-btn:hover,[role=button]:hover,.game-card:hover,.vlog-item:hover,.stat-card:hover,.center-card:hover,.auth-tab:hover,.acct-tab:hover,.acct-dd-item:hover,.btn-primary:hover,.btn-ghost:hover,.submit-btn:hover{',
         '  transform:scale(1.04);',
         '  transition:transform .22s cubic-bezier(.34,1.56,.64,1),background .2s ease,box-shadow .2s ease;',
         '}',
+        '}',
         'button:active,.btn:active,.card:active,.panel:active,.item:active,.tab:active,.chip:active,.icon-btn:active,[role=button]:active,.btn-primary:active,.btn-ghost:active,.submit-btn:active{transform:scale(0.97);}',
-        '/* 输入框/下拉/文本域 hover 只发光不放大（避免输入体验问题） */',
+        '/* 输入框/下拉/文本域 hover 只发光不放大（仅鼠标设备） */',
+        '@media (hover:hover) and (pointer:fine){',
         'input:hover,select:hover,textarea:hover{',
         '  box-shadow:0 0 12px rgba(0,229,255,.45) !important;',
         '  outline:1px solid rgba(0,229,255,.5);outline-offset:-1px;',
         '  transition:box-shadow .15s ease,outline-color .15s ease;',
+        '}',
+        '}',
+        /* 触屏/键盘聚焦发光（触屏设备没有 hover，用 focus 补齐反馈） */
+        'input:focus,select:focus,textarea:focus{',
+        '  box-shadow:0 0 14px rgba(0,229,255,.5) !important;',
+        '  outline:1px solid rgba(0,229,255,.55);outline-offset:-1px;',
         '}',
         'label:hover{cursor:pointer;}',
     ].join('\n');
@@ -123,6 +181,9 @@
             var saved = localStorage.getItem(storageKey);
             if (saved) {
                 var pos = JSON.parse(saved);
+                // 边界约束（防止历史异常数据把元素恢复到屏幕外）
+                pos.x = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, pos.x));
+                pos.y = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, pos.y));
                 el.style.left = pos.x + 'px';
                 el.style.top = pos.y + 'px';
                 el.style.transform = 'none';
@@ -191,7 +252,6 @@
     var pathMap = {
         '/vlog/vlog.php': '/vlog',
         '/feedback/feedback.html': '/feedback',
-        '/slexionbrowser/AboutSlexionBrowser.html': '/browser',
         '/littlegames/lg.html': '/games',
         '/macosclock/AboutmacOSClock.html': '/clock'
     };
@@ -267,7 +327,15 @@
             '<span class="footer-sep">|</span>' +
             '<a href="/eula/eula.html" data-en="User Agreement">用户协议</a>' +
             '<span class="footer-sep">|</span>' +
-            '<a href="/feedback/feedback.html" data-en="Feedback">意见反馈</a>';
+            '<a href="/feedback/feedback.html" data-en="Feedback">意见反馈</a>' +
+            '<span class="footer-sep">|</span>' +
+            '<a href="https://github.com/SlexionEX/Slexion-Web" target="_blank" rel="noopener">GitHub</a>' +
+            '<span class="footer-sep">|</span>' +
+            '<span class="footer-stats">' +
+            '<span data-en="Views">总访问</span> <span id="busuanzi_value_site_pv">-</span>' +
+            '<span class="footer-sep">·</span>' +
+            '<span data-en="Visitors">访客</span> <span id="busuanzi_value_site_uv">-</span>' +
+            '</span>';
         // 插入到 body 最后
         document.body.appendChild(footer);
 

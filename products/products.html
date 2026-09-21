@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Slexion 产品中心 - macOSClock、FullWinRT、Slexion Tools 三款应用程序，安全下载与详细介绍。">
+<title>产品中心 | Slexion</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"Segoe UI",system-ui,sans-serif}
+body{
+    background:#050010 url("/pic/cyberbg.png") no-repeat center center fixed;
+    background-size:cover;
+    color:#e0e0e0;
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+}
+/* Liquid Glass 背景彩色光晕 */
+.blobs{
+    position:fixed;inset:-10%;z-index:0;pointer-events:none;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(0,255,255,0.30), transparent 42%),
+        radial-gradient(circle at 85% 25%, rgba(255,0,255,0.26), transparent 42%),
+        radial-gradient(circle at 50% 85%, rgba(60,110,255,0.32), transparent 45%),
+        radial-gradient(circle at 90% 80%, rgba(140,60,255,0.24), transparent 40%);
+    filter:blur(22px);
+    animation:blobFloat 16s ease-in-out infinite alternate;
+}
+@keyframes blobFloat{
+    0%{transform:translate(0,0) scale(1);}
+    100%{transform:translate(3%,2%) scale(1.06);}
+}
+.container{
+    max-width:1000px;margin:0 auto;padding:40px 20px 60px;position:relative;z-index:1;
+}
+.glitch{
+    font-size:44px;font-weight:bold;letter-spacing:6px;color:#0ff;text-shadow:0 0 10px #0ff;
+    text-align:center;margin-bottom:10px;
+}
+.glitch-sub{
+    text-align:center;color:#aaa;letter-spacing:3px;margin-bottom:50px;font-size:14px;
+}
+/* ===== Liquid Glass 产品卡片 ===== */
+.product-card{
+    background:rgba(255,255,255,0.05);
+    -webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.12);
+    backdrop-filter:blur(18px) saturate(180%) brightness(1.12);
+    border:1px solid rgba(255,255,255,0.14);
+    border-left:4px solid #0ff;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(0,0,0,0.08), 0 12px 32px rgba(0,0,0,0.40);
+    border-radius:16px;
+    padding:28px;
+    margin:24px 0;
+    position:relative;
+    overflow:hidden;
+    transition:border-color .3s ease, box-shadow .3s ease, transform .3s ease;
+}
+.product-card::after{
+    content:"";position:absolute;top:0;left:0;right:0;height:45%;
+    background:linear-gradient(180deg,rgba(255,255,255,0.09),transparent);
+    pointer-events:none;
+}
+.product-card:hover{
+    border-color:rgba(0,229,255,0.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.32), 0 0 26px rgba(0,229,255,0.18), 0 12px 32px rgba(0,0,0,0.40);
+    transform:translateY(-3px);
+}
+.p-head{
+    display:flex;align-items:center;gap:16px;margin-bottom:14px;
+}
+.p-icon{
+    width:54px;height:54px;flex:none;
+    display:flex;align-items:center;justify-content:center;
+    font-size:26px;color:#0ff;
+    background:rgba(0,229,255,0.08);
+    border:1px solid rgba(0,229,255,0.35);
+    border-radius:14px;
+    box-shadow:0 0 14px rgba(0,229,255,0.15);
+}
+.p-name{font-size:24px;color:#0ff;font-weight:bold}
+.p-tag{font-size:12px;color:#9aa;letter-spacing:1px;margin-top:3px}
+.p-meta{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.p-chip{
+    font-size:12px;color:#8fd;
+    background:rgba(0,229,255,0.07);
+    border:1px solid rgba(0,229,255,0.25);
+    border-radius:999px;padding:3px 12px;
+}
+.p-readme{
+    color:#bbbbdd;font-size:14px;line-height:1.75;
+    border-top:1px solid rgba(255,255,255,0.10);
+    padding-top:14px;
+}
+.p-readme ul{margin:8px 0 4px 18px}
+.p-readme li{margin:4px 0}
+.p-actions{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+.p-btn{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:11px 22px;border-radius:12px;text-decoration:none;
+    font-weight:bold;font-size:14px;cursor:pointer;border:none;
+    background:rgba(0,0,0,0.35);
+    border:1px solid rgba(0,255,255,0.5);
+    color:#0ff;
+    transition:0.25s ease;
+    box-shadow:0 0 8px rgba(0,255,255,0.4);
+}
+.p-btn:hover{background:rgba(0,255,255,0.12);box-shadow:0 0 18px rgba(0,255,255,0.7)}
+.p-btn.ghost{border-color:rgba(255,255,255,0.3);color:#dde;box-shadow:none;background:rgba(255,255,255,0.04)}
+.p-btn.ghost:hover{border-color:rgba(0,229,255,0.5);color:#0ff;background:rgba(0,229,255,0.08)}
+.p-size{font-size:12px;color:#778;align-self:center}
+</style>
+</head>
+<body>
+<div class="blobs"></div>
+<div class="container">
+    <h1 class="glitch">SLEXION PRODUCTS</h1>
+    <p class="glitch-sub" data-en="Crafted applications, free to download">精心打造的应用程序 · 免费下载</p>
+
+    <!-- macOSClock -->
+    <div class="product-card" data-en-title="">
+        <div class="p-head">
+            <div class="p-icon"><i class="fa-regular fa-clock"></i></div>
+            <div>
+                <div class="p-name">macOSClock</div>
+                <div class="p-tag" data-en="macOS-style desktop clock for Windows">Windows 上的 macOS 风格桌面时钟</div>
+            </div>
+        </div>
+        <div class="p-meta">
+            <span class="p-chip">Windows</span>
+            <span class="p-chip" data-en="Lightweight · 283 KB">轻量级 · 283 KB</span>
+            <span class="p-chip" data-en="Open Source">开源</span>
+        </div>
+        <div class="p-readme">
+            <p data-en="A desktop clock application that recreates the elegant clock experience of macOS on Windows. Minimal, refined, and stays out of your way.">一款在 Windows 上还原 macOS 时钟体验的桌面应用。极简、精致、不占资源，让 Windows 桌面多一分 Apple 的优雅。</p>
+            <ul>
+                <li data-en="macOS-style interface design and animations">macOS 风格的界面设计与动画</li>
+                <li data-en="Lightweight: only a few hundred KB, low memory usage">轻量：仅几百 KB，内存占用低</li>
+                <li data-en="Also available as an online web version">同时提供在线网页版，无需下载即可体验</li>
+            </ul>
+        </div>
+        <div class="p-actions">
+            <a class="p-btn" href="/download/msi/macOSClock.exe"><i class="fa-solid fa-download"></i><span data-en="Download for Windows">下载 Windows 版</span></a>
+            <a class="p-btn ghost" href="/clock"><i class="fa-solid fa-globe"></i><span data-en="Try online version">在线版体验</span></a>
+            <a class="p-btn ghost" href="https://github.com/SlexionEX/macOSClock" target="_blank"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+        </div>
+    </div>
+
+    <!-- FullWinRT -->
+    <div class="product-card">
+        <div class="p-head">
+            <div class="p-icon"><i class="fa-brands fa-windows"></i></div>
+            <div>
+                <div class="p-name">FullWinRT</div>
+                <div class="p-tag" data-en="All-in-one Microsoft runtime installer">微软运行时合集安装器</div>
+            </div>
+        </div>
+        <div class="p-meta">
+            <span class="p-chip">Windows</span>
+            <span class="p-chip" data-en="Installer · 24.7 MB">安装器 · 24.7 MB</span>
+            <span class="p-chip" data-en="Open Source">开源</span>
+        </div>
+        <div class="p-readme">
+            <p data-en="A one-click installer that installs the full collection of Microsoft runtimes — no more hunting for redistributables one by one.">一键安装全部微软运行时环境——再也不用为了装一个软件满网找 VC++ 运行库了。</p>
+            <ul>
+                <li data-en="Installs the complete Microsoft runtime collection (VC++ / .NET etc.)">安装完整微软运行时合集（VC++ / .NET 等）</li>
+                <li data-en="One click, fully automatic, no manual work">一键全自动，无需手动操作</li>
+                <li data-en="Solves 'missing MSVCP140.dll' and similar errors once and for all">彻底解决「缺少 MSVCP140.dll」等报错</li>
+            </ul>
+        </div>
+        <div class="p-actions">
+            <a class="p-btn" href="/download/msi/FullWinRT.exe"><i class="fa-solid fa-download"></i><span data-en="Download">下载</span></a>
+            <a class="p-btn ghost" href="https://github.com/SlexionEX/FullWinRT" target="_blank"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+        </div>
+    </div>
+
+    <!-- Slexion Tools -->
+    <div class="product-card">
+        <div class="p-head">
+            <div class="p-icon"><i class="fa-solid fa-toolbox"></i></div>
+            <div>
+                <div class="p-name">Slexion Tools <span style="font-size:14px;color:#8fd">ST 1.8</span></div>
+                <div class="p-tag" data-en="All-in-one handy utilities toolbox">整合了实用工具的工具盒子</div>
+            </div>
+        </div>
+        <div class="p-meta">
+            <span class="p-chip">Windows x64</span>
+            <span class="p-chip" data-en="Installer · 3.1 MB">安装包 · 3.1 MB</span>
+            <span class="p-chip" data-en="Free">免费</span>
+        </div>
+        <div class="p-readme">
+            <p data-en="An all-in-one toolbox integrating practical utilities — install once, get a whole set of handy tools.">Slexion 出品的一站式工具合集，安装一个程序，获得一整盒实用工具。日常效率、系统辅助，一个盒子全搞定。</p>
+            <ul>
+                <li data-en="One installer, a full collection of utilities">一个安装包，整合多种实用功能</li>
+                <li data-en="Continuous updates — currently v1.8">持续更新，当前版本 1.8</li>
+                <li data-en="Lightweight and clean, no bundled junk">轻量干净，无捆绑</li>
+            </ul>
+        </div>
+        <div class="p-actions">
+            <a class="p-btn" href="/download/msi/ST1.8x64setup.exe"><i class="fa-solid fa-download"></i><span data-en="Download ST 1.8 (x64)">下载 ST 1.8 (x64)</span></a>
+        </div>
+    </div>
+
+    <!-- ConsolePauser -->
+    <div class="product-card">
+        <div class="p-head">
+            <div class="p-icon"><i class="fa-solid fa-terminal"></i></div>
+            <div>
+                <div class="p-name">ConsolePauser</div>
+                <div class="p-tag" data-en="Keep console windows open after programs exit">控制台暂停工具，程序退出后窗口不闪退</div>
+            </div>
+        </div>
+        <div class="p-meta">
+            <span class="p-chip">Windows</span>
+            <span class="p-chip" data-en="Lightweight · 142 KB">轻量级 · 142 KB</span>
+            <span class="p-chip" data-en="Open Source">开源</span>
+        </div>
+        <div class="p-readme">
+            <p data-en="A tiny tool that keeps the console window open after your program exits, so you can actually read the output.">一个小工具：程序运行结束后控制台窗口不再一闪而过，输出内容看得清清楚楚。</p>
+            <ul>
+                <li data-en="Pauses console after exit — never lose your program output again">程序退出后暂停控制台，输出不再丢失</li>
+                <li data-en="Tiny: only ~140 KB, zero dependencies">极小：仅约 140 KB，零依赖</li>
+                <li data-en="Perfect companion for Dev-C++ / IDE-less workflows">Dev-C++ 等无终端 IDE 的最佳搭档</li>
+            </ul>
+        </div>
+        <div class="p-actions">
+            <a class="p-btn" href="/download/msi/consolepauser.exe"><i class="fa-solid fa-download"></i><span data-en="Download">下载</span></a>
+            <a class="p-btn ghost" href="https://github.com/SlexionEX/ConsolePauser" target="_blank"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+        </div>
+    </div>
+</div>
+<script src="/navbar.js"></script>
+<script src="/i18n.js"></script>
+<script src="/account.js"></script>
+</body>
+</html>

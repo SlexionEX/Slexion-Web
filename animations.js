@@ -182,17 +182,20 @@
                 if (entry.isIntersecting) {
                     var el = entry.target;
                     var delay = parseInt(el.getAttribute('data-anim-delay')) || 0;
-                    var duration = parseInt(el.getAttribute('data-anim-duration')) || 800;
+                    // 只有元素显式指定了 data-anim-duration 才覆盖，否则使用全局 --anim-duration 变量
+                    var customDuration = el.getAttribute('data-anim-duration');
                     setTimeout(function () {
-                        el.style.transitionDuration = duration + 'ms';
+                        if (customDuration) {
+                            el.style.transitionDuration = parseInt(customDuration) + 'ms';
+                        }
                         el.classList.add('anim-in');
                     }, delay);
                     observer.unobserve(el);
                 }
             });
         }, {
-            threshold: 0.1,
-            rootMargin: '0px 0px -50px 0px'
+            threshold: 0.05,
+            rootMargin: '0px 0px 50px 0px'
         });
 
         elements.forEach(function (el) { observer.observe(el); });
@@ -312,7 +315,7 @@
             return;
         }
         // 给卡片、标题、段落自动添加 fade-up 动画（带交错延迟）
-        var selectors = '.card, .panel, .box, .game-card, .vlog-item, .stat-card, .center-card, h1, h2, h3';
+        var selectors = '.card, .panel, .box, .game-card, .vlog-item, .stat-card, .center-card, .clock-card, .share-box, h1, h2, h3';
         var elements = document.querySelectorAll(selectors);
         var index = 0;
         elements.forEach(function (el) {
@@ -360,3 +363,4 @@
         }
     };
 })();
+
