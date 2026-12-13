@@ -28,3 +28,19 @@ function csrf_verify($token) {
 function csrf_field() {
     return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(csrf_token()) . '">';
 }
+
+/**
+ * 兼容别名。
+ *
+ * account/login.php、account/register.php、account/upload_avatar.php、
+ * vlog/vlog.php 用的是 verify_csrf()，而本文件定义的正式名字是
+ * csrf_verify() —— 两边对不上会直接抛 "Call to undefined function"。
+ *
+ * 用 function_exists() 兜底：万一部署环境里的 config.php 已经自己定义过
+ * verify_csrf()，这里就不会重复声明，避免 "Cannot redeclare" 致命错误。
+ */
+if (!function_exists('verify_csrf')) {
+    function verify_csrf($token) {
+        return csrf_verify($token);
+    }
+}

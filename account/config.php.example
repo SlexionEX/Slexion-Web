@@ -1,0 +1,132 @@
+<?php
+/**
+ * Slexion Account - 站点配置模板
+ *
+ * 用法：
+ *     cp account/config.php.example account/config.php
+ * 然后把下面的数据库信息填成你自己的。
+ *
+ * ⚠️ config.php 含口令，已写进 .gitignore，**不要提交**。
+ * ⚠️ 部署到公网前请把本文件删掉，只保留 example。
+ *
+ * 本文件必须提供下列接口（站内所有接口都依赖它们）：
+ *
+ *   函数   db()                  -> PDO 连接
+ *          json_response($d, $s) 输出 JSON 并结束请求
+ *          input($key)           读取 POST/GET 参数并 trim
+ *          is_logged_in()        是否已登录
+ *          current_user()        当前用户数组或 null
+ *          get_client_ip()       客户端 IP
+ *
+ *   常量   MAX_FAILED_ATTEMPTS    连续失败多少次锁定（账号接口）
+ *          MAX_LOGIN_ATTEMPTS     连续失败多少次锁定（登录页）
+ *          LOCK_DURATION_SECONDS  锁定时长（秒）
+ *          LOCK_DURATION_MINUTES  锁定时长（分钟）
+ */
+
+declare(strict_types=1);
+
+// ==================== 数据库 ====================
+define('DB_HOST',    '127.0.0.1');
+define('DB_PORT',    3306);
+define('DB_NAME',    'slexion');
+define('DB_USER',    'your_db_user');
+define('DB_PASS',    'your_db_password');
+define('DB_CHARSET', 'utf8mb4');
+
+// ==================== 登录策略 ====================
+define('MAX_FAILED_ATTEMPTS',   5);    // account/login.php
+define('MAX_LOGIN_ATTEMPTS',    5);    // login/login.php
+define('LOCK_DURATION_SECONDS', 180);  // 锁定 3 分钟
+define('LOCK_DURATION_MINUTES', 3);
+
+// ==================== 会话 ====================
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('SLEXIONSESSID');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+// ==================== 数据库连接 ====================
+/**
+ * 惰性单例 PDO。站内所有查询都走预处理语句。
+ */
+function db(): PDO {
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+    $dsn = sprintf(
+        'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+        DB_HOST, DB_PORT, DB_NAME, DB_CHARSET
+    );
+    $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+    return $pdo;
+}
+
+// ==================== 通用助手 ====================
+/**
+ * 输出 JSON 响应并结束请求。
+ */
+function json_response($data, int $status = 200): void {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    exit;
+}
+
+/**
+ * 读取请求参数（POST 优先），返回 trim 后的字符串。
+ */
+function input(string $key, string $default = ''): string {
+    $value = $_POST[$key] ?? $_GET[$key] ?? $default;
+    return is_string($value) ? trim($value) : $default;
+}
+
+/**
+ * 是否已登录。
+ */
+function is_logged_in(): bool {
+    return !empty($_SESSION['loggedin']) && !empty($_SESSION['user_id']);
+}
+
+/**
+ * 当前登录用户（不含 password），未登录返回 null。
+ */
+function current_user(): ?array {
+    if (!is_logged_in()) {
+        return null;
+    }
+    static $user = null;
+    if ($user === null) {
+        $stmt = db()->prepare(
+            'SELECT id, username, email, avatar FROM users WHERE id = ? LIMIT 1'
+        );
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch() ?: null;
+    }
+    return $user;
+}
+
+/**
+ * 客户端 IP。本项目只信任 REMOTE_ADDR，不解析 X-Forwarded-For
+ * （避免被伪造导致 IP 封禁绕过）。
+ */
+function get_client_ip(): string {
+    return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+}
+
+// ==================== CSRF ====================
+// 引入 csrf.php 提供 csrf_token() / csrf_verify() / csrf_field()。
+// （csrf.php 顶部也会 require_once 本文件，require_once 的递归保护
+//   保证只会真正加载一次。）
+require_once __DIR__ . '/csrf.php';
