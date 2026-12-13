@@ -22,6 +22,8 @@
 
 ![产品页](docs/screenshot_products.png)
 
+![浏览器页](docs/screenshot_browser.png)
+
 ![小游戏](docs/screenshot_games.png)
 
 ## 技术栈
