@@ -79,6 +79,16 @@ $needLogin = !$user;
             </div>
         </div>
     </div>
+    <script>
+        /* 邀请链接：记住房间号，登录后回到斗地主会自动加入该房间 */
+        (function () {
+            var m = location.search.match(/[?&]room=([^&]+)/);
+            if (!m) return;
+            var rid = m[1];
+            try { rid = decodeURIComponent(rid); } catch (e) {}
+            try { sessionStorage.setItem('doudizhu_invite', rid); } catch (e) {}
+        })();
+    </script>
 </body>
 </html>
 <?php exit; endif; ?>
@@ -107,6 +117,7 @@ $needLogin = !$user;
             <p class="waiting-sub" data-en="Matching players...">正在匹配玩家...</p>
             <div id="waiting-players" class="waiting-players"></div>
             <button id="add-ai-btn" class="ai-btn" style="display:none;" data-en="🤖 Add 2 AI to Start">🤖 添加2个AI开始游戏</button>
+            <button id="invite-btn" class="ai-btn invite-btn" style="display:none;" data-en="🔗 Copy Invite Link">🔗 复制邀请链接</button>
             <p class="waiting-tip" data-en="Game starts when 3 players join, or click above to add AI">房间满3人自动开始，或点击上方按钮让AI加入</p>
         </div>
     </div>
@@ -205,7 +216,7 @@ $needLogin = !$user;
 
     <script src="/navbar.js"></script>
     <script src="/i18n.js"></script>
-    <script src="/account.js"></script>
+    <script src="/account.js?v=20260925.1"></script>
     <script src="/doudizhu/game.js?v=6"></script>
 </body>
 </html>

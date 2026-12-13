@@ -147,6 +147,104 @@ class BeastRoomStore {
         return ['room' => $room];
     }
 
+    // 定向加入指定房间（邀请链接用）
+    // 成功返回 ['room' => 房间]，失败返回 ['error' => 原因]
+    public static function joinRoom($roomId, $userId, $username) {
+        $fp = self::lock();
+        if (!$fp) return ['error' => '存储不可用'];
+        $rooms = self::readAll($fp);
+        self::cleanup($rooms);
+
+        // 已在目标房间：直接返回
+        if (isset($rooms[$roomId])) {
+            foreach ($rooms[$roomId]['players'] as $p) {
+                if ($p['user_id'] == $userId && !$p['is_ai']) {
+                    self::unlock($fp);
+                    return ['room' => $rooms[$roomId]];
+                }
+            }
+        }
+
+        if (!isset($rooms[$roomId])) {
+            self::unlock($fp);
+            return ['error' => '房间不存在或已解散'];
+        }
+        if (($rooms[$roomId]['status'] ?? '') !== 'waiting') {
+            // 对局已开始：若房间里有 AI（多半是某人中途退出留下的），
+            // 允许真人接管该 AI 席位，避免"退出再进来就永远进不去"
+            $aiIdx = -1;
+            foreach ($rooms[$roomId]['players'] as $i => $p) {
+                if (!empty($p['is_ai'])) $aiIdx = $i;
+            }
+            if ($aiIdx < 0) {
+                self::unlock($fp);
+                return ['error' => '该房间已经开始游戏'];
+            }
+            $rooms[$roomId]['players'][$aiIdx]['user_id'] = $userId;
+            $rooms[$roomId]['players'][$aiIdx]['username'] = $username;
+            $rooms[$roomId]['players'][$aiIdx]['is_ai'] = false;
+            $rooms[$roomId]['updated_at'] = time();
+            $result = $rooms[$roomId];
+            self::writeAll($fp, $rooms);
+            self::unlock($fp);
+            return ['room' => $result, 'took_over_ai' => true];
+        }
+        if (count($rooms[$roomId]['players']) >= 2) {
+            // 房间被 AI 占满时真人优先：移除最后一个 AI 让位
+            $aiIdx = -1;
+            foreach ($rooms[$roomId]['players'] as $i => $p) {
+                if (!empty($p['is_ai'])) $aiIdx = $i;
+            }
+            if ($aiIdx < 0) {
+                self::unlock($fp);
+                return ['error' => '房间已满'];
+            }
+            array_splice($rooms[$roomId]['players'], $aiIdx, 1);
+            foreach ($rooms[$roomId]['players'] as $i => &$pl) { $pl['seat'] = $i; }
+            unset($pl);
+        }
+
+        // 若已在别的房间：未开局则自动退出，已开局则拒绝
+        foreach ($rooms as $id => $room) {
+            if ($id === $roomId) continue;
+            if (($room['status'] ?? '') === 'finished') continue;
+            foreach ($room['players'] as $i => $p) {
+                if ($p['user_id'] == $userId && !$p['is_ai']) {
+                    if ($room['status'] !== 'waiting') {
+                        self::unlock($fp);
+                        return ['error' => '你已在其他房间的对局中，请先退出再加入'];
+                    }
+                    if (($room['owner_user_id'] ?? -1) == $userId) {
+                        $rooms[$id]['status'] = 'finished';
+                        $rooms[$id]['disbanded'] = true;
+                    } else {
+                        array_splice($rooms[$id]['players'], $i, 1);
+                        foreach ($rooms[$id]['players'] as $j => $pl) {
+                            $rooms[$id]['players'][$j]['seat'] = $j;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        $color = count($rooms[$roomId]['players']) == 0 ? 'red' : 'blue';
+        $rooms[$roomId]['players'][] = [
+            'user_id' => $userId, 'username' => $username,
+            'seat' => count($rooms[$roomId]['players']),
+            'color' => $color, 'is_ai' => false
+        ];
+        // 满2人开始游戏
+        if (count($rooms[$roomId]['players']) == 2) {
+            self::startGame($rooms[$roomId]);
+        }
+        $rooms[$roomId]['updated_at'] = time();
+        $result = $rooms[$roomId];
+        self::writeAll($fp, $rooms);
+        self::unlock($fp);
+        return ['room' => $result];
+    }
+
     // 添加 AI（斗兽棋满2人，加1个AI）
     public static function addAI($roomId) {
         return self::update($roomId, function(&$room) {
@@ -253,8 +351,18 @@ class BeastRoomStore {
                 $room['disbanded'] = true;
                 return ['success' => true, 'deleted' => true];
             }
+            // 未开局（waiting）→ 直接移出，绝不转成 AI；已开局 → AI 接管
+            $started = ($room['status'] ?? 'waiting') !== 'waiting';
             foreach ($room['players'] as $i => &$p) {
                 if ($p['user_id'] == $userId && !$p['is_ai']) {
+                    if (!$started) {
+                        array_splice($room['players'], $i, 1);
+                        foreach ($room['players'] as $j => &$pl) { $pl['seat'] = $j; }
+                        unset($pl);
+                        // 人走空了且不剩任何人：交给调用方按空房处理
+                        $room['updated_at'] = time();
+                        return ['success' => true, 'removed' => true];
+                    }
                     $seat = $p['seat'];
                     $p['is_ai'] = true;
                     $p['user_id'] = 'ai_' . $seat . '_' . uniqid();
@@ -341,7 +449,12 @@ switch ($action) {
         break;
 
     case 'join':
-        $result = BeastRoomStore::joinOrCreate($user['id'], $user['username']);
+        // 带 room_id 时定向加入指定房间（邀请链接），否则快速匹配/创建
+        if ($roomId) {
+            $result = BeastRoomStore::joinRoom($roomId, $user['id'], $user['username']);
+        } else {
+            $result = BeastRoomStore::joinOrCreate($user['id'], $user['username']);
+        }
         if (isset($result['error'])) {
             echo json_encode(['success' => false, 'error' => $result['error']]);
         } else {

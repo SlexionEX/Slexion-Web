@@ -459,6 +459,34 @@
             transition: none !important;
         }
 
+        /* ===== 游戏战绩卡片 ===== */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 12px;
+            margin-top: 8px;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 12px;
+            padding: 14px 14px 12px;
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-card::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 40%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.07), transparent);
+            pointer-events: none;
+        }
+        .stat-game { color: #0ff; font-size: 12px; font-weight: bold; letter-spacing: 1px; }
+        .stat-key { color: #99a; font-size: 11px; margin-top: 2px; }
+        .stat-score { color: #fff; font-size: 22px; font-weight: bold; margin-top: 8px; text-shadow: 0 0 8px rgba(0,229,255,0.4); }
+        .stat-score small { font-size: 11px; color: #778; font-weight: normal; }
+        .stats-empty { color: #778; font-size: 13px; padding: 12px 0; }
+
         @media (max-width: 480px) {
             .center-card { padding: 24px 18px; }
             .avatar-preview { width: 68px; height: 68px; font-size: 28px; }
@@ -495,6 +523,12 @@
                     </div>
                     <button class="btn btn-primary" id="bindEmailBtn" data-en="Bind email">绑定邮箱</button>
                 </div>
+
+                <div class="sep"></div>
+
+                <!-- 游戏战绩卡片 -->
+                <label class="field-label" data-en="My Game Stats">我的游戏战绩</label>
+                <div id="myStats" class="stats-grid"></div>
 
                 <div class="sep"></div>
 
@@ -587,14 +621,65 @@
                     <input type="range" class="apple-slider" id="blurSlider" min="0" max="60" step="2" value="24" aria-label="Blur">
                     <div class="apple-slider-value"><span id="blurValue">24</span>px</div>
                 </div>
+
+                <div class="sep"></div>
+
+                <label class="field-label" data-en="UI Theme">界面主题</label>
+                <div class="file-name" data-en="Restyle site controls to match classic desktop OS eras." style="margin-bottom:12px;">将全站控件风格切换为不同时代桌面系统的观感。</div>
+                <div class="material-grid">
+                    <button class="material-btn theme-btn active" data-theme="" data-en="Default">默认</button>
+                    <button class="material-btn theme-btn" data-theme="win10">Windows 10</button>
+                    <button class="material-btn theme-btn" data-theme="win11">Windows 11</button>
+                    <button class="material-btn theme-btn" data-theme="macos26">macOS 26</button>
+                    <button class="material-btn theme-btn" data-theme="light" data-en="Light">浅色</button>
+                    <button class="material-btn theme-btn" data-theme="gnome">GNOME</button>
+                    <button class="material-btn theme-btn" data-theme="win9x">Windows 9.x</button>
+                </div>
+
+                <div class="sep"></div>
+
+                <label class="field-label" data-en="Independent Adjust">独立调节</label>
+                <div class="setting-row" style="margin-top:12px;">
+                    <div class="setting-info">
+                        <div class="setting-title" data-en="Independent blur & alpha">独立模糊 / α 透明</div>
+                        <div class="setting-desc" data-en="Override blur and transparency for all materials at once.">开启后用下面两个滑块统一覆盖所有材质的模糊与透明度。</div>
+                    </div>
+                    <button class="apple-switch" id="indepSwitch" role="switch" aria-checked="false" aria-label="Independent adjust">
+                        <span class="apple-switch-track">
+                            <span class="apple-switch-knob"></span>
+                        </span>
+                    </button>
+                </div>
+
+                <div class="setting-row indep-param" style="margin-top:16px;display:none;">
+                    <div class="setting-info">
+                        <div class="setting-title" data-en="Alpha (global)">α 透明（全局）</div>
+                        <div class="setting-desc" data-en="Global override for material opacity.">全局覆盖所有材质的透明度。</div>
+                    </div>
+                </div>
+                <div class="apple-slider-wrap indep-param" style="display:none;">
+                    <input type="range" class="apple-slider" id="indepAlphaSlider" min="10" max="95" step="5" value="72" aria-label="Global alpha">
+                    <div class="apple-slider-value"><span id="indepAlphaValue">72</span>%</div>
+                </div>
+
+                <div class="setting-row indep-param" style="margin-top:16px;display:none;">
+                    <div class="setting-info">
+                        <div class="setting-title" data-en="Blur (global)">模糊（全局）</div>
+                        <div class="setting-desc" data-en="Global override for material blur.">全局覆盖所有材质的背景模糊。</div>
+                    </div>
+                </div>
+                <div class="apple-slider-wrap indep-param" style="display:none;">
+                    <input type="range" class="apple-slider" id="indepBlurSlider" min="0" max="60" step="2" value="24" aria-label="Global blur">
+                    <div class="apple-slider-value"><span id="indepBlurValue">24</span>px</div>
+                </div>
             </div>
         </div>
     </div>
 
     <script src="/navbar.js"></script>
-    <script src="/account/auth.js"></script>
+    <script src="/account/auth.js?v=20260925.1"></script>
     <script src="/i18n.js"></script>
-    <script src="/account.js"></script>
+    <script src="/account.js?v=20260925.1"></script>
     <script>
     (function () {
         'use strict';
@@ -651,6 +736,46 @@
             }
         }
 
+        // ===== 我的游戏战绩 =====
+        var SCORE_KEY_NAMES = {
+            '2048_best_4x4': '2048 · 4×4', '2048_best_6x6': '2048 · 6×6',
+            '2048_best_8x8': '2048 · 8×8', '2048_best_3x20': '2048 · 3×20',
+            'snake_best': '贪吃蛇', 'doudizhu_wins': '斗地主 · 胜场',
+            'bubble_best': '泡泡龙', 'beastplay_wins': '斗兽棋 · 胜场'
+        };
+        function scoreKeyName(k) { return SCORE_KEY_NAMES[k] || k; }
+        function escHtml(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+        var statsLoaded = false;
+        function loadMyStats() {
+            if (statsLoaded) return;
+            var box = document.getElementById('myStats');
+            if (!box) return;
+            statsLoaded = true;
+            box.innerHTML = '<div class="stats-empty" data-en="Loading...">加载中...</div>';
+            fetch('/account/scores.php?action=mine', { credentials: 'same-origin', cache: 'no-store' })
+                .then(function(r){ return r.json(); })
+                .then(function(d) {
+                    if (!d.success || !d.scores || !d.scores.length) {
+                        box.innerHTML = '<div class="stats-empty" data-en="No game records yet — go play something!">还没有游戏记录，去小游戏中心玩一局吧！</div>';
+                        return;
+                    }
+                    box.innerHTML = d.scores.map(function(s) {
+                        return '<div class="stat-card">' +
+                            '<div class="stat-game">' + escHtml(s.game) + '</div>' +
+                            '<div class="stat-key">' + escHtml(scoreKeyName(s.score_key)) + '</div>' +
+                            '<div class="stat-score">' + escHtml(Number(s.score).toLocaleString()) +
+                            '<br><small>' + escHtml((s.updated_at || '').slice(0, 10)) + '</small></div>' +
+                            '</div>';
+                    }).join('');
+                    if (window.I18N && I18N.apply) { try { I18N.apply(); } catch (e) {} }
+                })
+                .catch(function() {
+                    statsLoaded = false;
+                    box.innerHTML = '<div class="stats-empty" data-en="Failed to load stats">战绩加载失败</div>';
+                });
+        }
+
         function fetchSession() {
             return fetch('/account/session.php?t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
                 .then(function (r) { return r.json(); })
@@ -664,6 +789,7 @@
         }
 
         function render() {
+            window.__centerRendered = true;
             if (!state.loggedin) {
                 loginPrompt.style.display = 'block';
                 userInfo.style.display = 'none';
@@ -671,6 +797,7 @@
             }
             loginPrompt.style.display = 'none';
             userInfo.style.display = 'block';
+            loadMyStats();
             userNameEl.textContent = state.username;
             userEmailEl.textContent = state.email || (window.I18N && I18N.lang === 'en' ? 'No email bound' : '未绑定邮箱');
             renderAvatar(state.avatar);
@@ -858,8 +985,11 @@
                     'slexion_mat_mica',
                     'slexion_mat_aero',
                     'slexion_mat_liquidglass',
+                    'slexion_indep',
+                    'slexion_theme',
                     'slexion_anim_speed',
                     'slexion_reduce_motion',
+                    'slexion_lang',
                     'slexion_nav_pos',
                     'slexion_i18n_pos',
                     'slexion_login_pos'
@@ -891,6 +1021,8 @@
                     '/animations.js',
                     '/material.js',
                     '/liquid-glass.js',
+                    '/cursor-glow.js',
+                    '/draggable.js',
                     '/i18n.js',
                     '/account.js',
                     '/account/auth.js'
@@ -1003,22 +1135,32 @@
             liquidglass: { opacity: 15, blur: 8 }
         };
 
+        // ES5 安全的对象合并（老移动端内核不支持 {...x} 展开语法，会导致整个脚本解析失败）
+        function mergeDefaults(base, extra) {
+            var out = {};
+            for (var k in base) { if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k]; }
+            if (extra) { for (var k2 in extra) { if (Object.prototype.hasOwnProperty.call(extra, k2)) out[k2] = extra[k2]; } }
+            return out;
+        }
+
         // 获取材质参数（每个材质独立保存）
         function getMaterialParams(material) {
             var saved = localStorage.getItem('slexion_mat_' + material);
             if (saved) {
                 try {
                     var parsed = JSON.parse(saved);
-                    var merged = { ...materialDefaults[material], ...parsed };
-                    // liquidglass 旧参数迁移：旧默认 blur=40 与 OS26 引擎不匹配
-                    if (material === 'liquidglass' && merged.blur > 20) {
-                        merged = { ...materialDefaults[material] };
+                    var merged = mergeDefaults(materialDefaults[material], parsed);
+                    // liquidglass 旧默认参数迁移：只精确匹配旧默认组合（25/40 或 40/40）才重置。
+                    // 不能用 blur>20 判断——那会把用户主动调高的模糊每次刷新都重置掉。
+                    if (material === 'liquidglass' && parsed &&
+                        parsed.blur === 40 && (parsed.opacity === 25 || parsed.opacity === 40)) {
+                        merged = mergeDefaults(materialDefaults[material], null);
                         localStorage.setItem('slexion_mat_' + material, JSON.stringify(merged));
                     }
                     return merged;
                 } catch (e) {}
             }
-            return { ...materialDefaults[material] };
+            return mergeDefaults(materialDefaults[material], null);
         }
 
         // 保存材质参数
@@ -1124,33 +1266,128 @@
                 currentParams.blur = blur;
                 saveMaterialParams(currentMaterial, currentParams);
                 updateSliderUI(currentParams.opacity, blur);
-                
+
                 // 通知全站更新
                 try {
-                    window.dispatchEvent(new CustomEvent('materialchange', { 
-                        detail: { opacity: currentParams.opacity, blur: blur } 
+                    window.dispatchEvent(new CustomEvent('materialchange', {
+                        detail: { opacity: currentParams.opacity, blur: blur }
                     }));
                 } catch (e) {}
             });
         }
 
-        // 初始化
-        fetchSession().then(render);
+        // ===== 界面主题 =====
+        var themeBtns = document.querySelectorAll('.theme-btn');
+        var savedTheme = localStorage.getItem('slexion_theme') || '';
+        themeBtns.forEach(function(btn) {
+            if (btn.dataset.theme === savedTheme) btn.classList.add('active');
+            btn.addEventListener('click', function() {
+                var t = btn.dataset.theme || '';
+                localStorage.setItem('slexion_theme', t);
+                themeBtns.forEach(function(b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+                try {
+                    window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: t } }));
+                } catch (e) {}
+                if (navigator.vibrate) navigator.vibrate(10);
+            });
+        });
+
+        // ===== 独立模糊 / α 透明 =====
+        var indepSwitch = document.getElementById('indepSwitch');
+        var indepAlphaSlider = document.getElementById('indepAlphaSlider');
+        var indepBlurSlider = document.getElementById('indepBlurSlider');
+        var indepAlphaValue = document.getElementById('indepAlphaValue');
+        var indepBlurValue = document.getElementById('indepBlurValue');
+        var indepParams = document.querySelectorAll('.indep-param');
+
+        function getIndep() {
+            try {
+                var raw = localStorage.getItem('slexion_indep');
+                if (raw) return JSON.parse(raw) || {};
+            } catch (e) {}
+            return {};
+        }
+        function setIndep(obj) {
+            var cur = getIndep();
+            var m = mergeDefaults(cur, obj);
+            localStorage.setItem('slexion_indep', JSON.stringify(m));
+            // 通知全站重新应用材质（material.js 会读取覆盖值）
+            try {
+                window.dispatchEvent(new CustomEvent('materialchange', {
+                    detail: { opacity: m.alpha, blur: m.blur, indep: m.on ? 1 : 0 }
+                }));
+            } catch (e) {}
+        }
+        function updateIndepUI() {
+            var d = getIndep();
+            var on = !!d.on;
+            if (indepSwitch) {
+                indepSwitch.setAttribute('aria-checked', on ? 'true' : 'false');
+            }
+            indepParams.forEach(function(el) { el.style.display = on ? '' : 'none'; });
+            if (d.alpha !== undefined && indepAlphaSlider) {
+                indepAlphaSlider.value = d.alpha;
+                indepAlphaValue.textContent = d.alpha;
+                var aPct = ((d.alpha - 10) / 85) * 100;
+                indepAlphaSlider.style.setProperty('--slider-fill', aPct + '%');
+            }
+            if (d.blur !== undefined && indepBlurSlider) {
+                indepBlurSlider.value = d.blur;
+                indepBlurValue.textContent = d.blur;
+                var bPct = (d.blur / 60) * 100;
+                indepBlurSlider.style.setProperty('--slider-fill', bPct + '%');
+            }
+        }
+        if (indepSwitch) {
+            indepSwitch.addEventListener('click', function() {
+                var d = getIndep();
+                d.on = !d.on;
+                if (d.alpha === undefined) d.alpha = 72;
+                if (d.blur === undefined) d.blur = 24;
+                setIndep(d);
+                updateIndepUI();
+            });
+        }
+        if (indepAlphaSlider) {
+            indepAlphaSlider.addEventListener('input', function() {
+                var v = parseInt(indepAlphaSlider.value);
+                indepAlphaValue.textContent = v;
+                setIndep({ alpha: v });
+            });
+        }
+        if (indepBlurSlider) {
+            indepBlurSlider.addEventListener('input', function() {
+                var v = parseInt(indepBlurSlider.value);
+                indepBlurValue.textContent = v;
+                setIndep({ blur: v });
+            });
+        }
+        updateIndepUI();
+
+        // 初始化（容错：会话查询失败也照常渲染，未登录状态下显示登录提示）
+        try { fetchSession().then(render).catch(render); } catch (e) { render(); }
         // 登录/登出后自动刷新状态
         window.addEventListener('i18nchange', render);
         window.addEventListener('avatarupdated', function () {
-            fetchSession().then(render);
+            try { fetchSession().then(render).catch(render); } catch (e) { render(); }
         });
         // 登录状态变化检测（轮询一次：等待 account.js 初始化）
         setTimeout(function () {
-            fetchSession().then(function () {
-                render();
-                // 如果登录弹窗被关闭且已登录，刷新页面数据
-                var old = state.loggedin;
-                fetchSession().then(render);
-            });
+            try { fetchSession().then(render).catch(render); } catch (e) { render(); }
         }, 600);
     })();
+    </script>
+
+    <script>
+    /* 兜底：主脚本因任何原因（老移动端内核语法错误、网络异常等）未能渲染时，
+       2.5 秒后强制显示登录提示，保证未登录用户始终能看到入口 */
+    setTimeout(function () {
+        if (!window.__centerRendered) {
+            var p = document.getElementById('loginPrompt');
+            if (p) p.style.display = 'block';
+        }
+    }, 2500);
     </script>
 </body>
 </html>

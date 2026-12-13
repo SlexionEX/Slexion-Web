@@ -180,6 +180,103 @@ class RoomStore {
         return $room;
     }
 
+    // 定向加入指定房间（邀请链接用）
+    // 成功返回房间数组，失败返回 ['error' => 原因]
+    public static function joinRoom($roomId, $userId, $username) {
+        $fp = self::lock();
+        if (!$fp) return ['error' => '存储不可用'];
+        $rooms = self::readAll($fp);
+        self::cleanup($rooms);
+
+        // 已在目标房间：直接返回
+        if (isset($rooms[$roomId])) {
+            foreach ($rooms[$roomId]['players'] as $p) {
+                if ($p['user_id'] == $userId && !$p['is_ai']) {
+                    self::unlock($fp);
+                    return $rooms[$roomId];
+                }
+            }
+        }
+
+        // 目标房间校验
+        if (!isset($rooms[$roomId])) {
+            self::unlock($fp);
+            return ['error' => '房间不存在或已解散'];
+        }
+        if (($rooms[$roomId]['status'] ?? '') !== 'waiting') {
+            // 对局已开始：若房间里有 AI（某人中途退出留下的），真人接管该席位并继承手牌
+            $aiIdx = -1;
+            foreach ($rooms[$roomId]['players'] as $i => $p) {
+                if (!empty($p['is_ai'])) $aiIdx = $i;
+            }
+            if ($aiIdx < 0) {
+                self::unlock($fp);
+                return ['error' => '该房间已经开始游戏'];
+            }
+            $rooms[$roomId]['players'][$aiIdx]['user_id'] = $userId;
+            $rooms[$roomId]['players'][$aiIdx]['username'] = $username;
+            $rooms[$roomId]['players'][$aiIdx]['is_ai'] = false;
+            $rooms[$roomId]['updated_at'] = time();
+            $result = $rooms[$roomId];
+            self::writeAll($fp, $rooms);
+            self::unlock($fp);
+            return $result;
+        }
+        if (count($rooms[$roomId]['players']) >= 3) {
+            // 房间被 AI 占满时真人优先：移除最后一个 AI 让位
+            $aiIdx = -1;
+            foreach ($rooms[$roomId]['players'] as $i => $p) {
+                if (!empty($p['is_ai'])) $aiIdx = $i;
+            }
+            if ($aiIdx < 0) {
+                self::unlock($fp);
+                return ['error' => '房间已满'];
+            }
+            array_splice($rooms[$roomId]['players'], $aiIdx, 1);
+            foreach ($rooms[$roomId]['players'] as $i => &$pl) { $pl['seat'] = $i; }
+            unset($pl);
+        }
+
+        // 若已在别的房间：未开局则自动退出，已开局则拒绝
+        foreach ($rooms as $id => $room) {
+            if ($id === $roomId) continue;
+            if (($room['status'] ?? '') === 'finished') continue;
+            foreach ($room['players'] as $i => $p) {
+                if ($p['user_id'] == $userId && !$p['is_ai']) {
+                    if ($room['status'] !== 'waiting') {
+                        self::unlock($fp);
+                        return ['error' => '你已在其他房间的对局中，请先退出再加入'];
+                    }
+                    if (($room['owner_user_id'] ?? -1) == $userId) {
+                        $rooms[$id]['status'] = 'finished';
+                        $rooms[$id]['disbanded'] = true;
+                    } else {
+                        array_splice($rooms[$id]['players'], $i, 1);
+                        foreach ($rooms[$id]['players'] as $j => $pl) {
+                            $rooms[$id]['players'][$j]['seat'] = $j;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        $seat = count($rooms[$roomId]['players']);
+        $rooms[$roomId]['players'][] = [
+            'user_id' => $userId, 'username' => $username, 'seat' => $seat,
+            'hand' => [], 'is_landlord' => false, 'is_ai' => false
+        ];
+        $rooms[$roomId]['updated_at'] = time();
+        // 满3人开始游戏
+        if (count($rooms[$roomId]['players']) == 3) {
+            self::startGame($rooms[$roomId]);
+        }
+        $result = $rooms[$roomId];
+        self::writeAll($fp, $rooms);
+        self::unlock($fp);
+        return $result;
+    }
+
     // AI 加入房间
     public static function addAI($roomId, $count = 2) {
         return self::update($roomId, function(&$room) use ($count) {
@@ -486,10 +583,23 @@ class RoomStore {
                 $room['disbanded'] = true;
                 return ['success' => true, 'deleted' => true];
             }
-            // 非房主离开：转换为AI接管，游戏继续
+            // 非房主离开：
+            //   · 未开局（waiting）→ 直接移出房间，绝不转成 AI
+            //     （否则「加入→退出→再加入」会在房间里留下一个 AI 占位）
+            //   · 已开局（calling/playing）→ 转成 AI 接管，避免对局中断
             $aiNames = ['AI-阿尔法', 'AI-贝塔', 'AI-伽马'];
+            $started = ($room['status'] ?? 'waiting') !== 'waiting';
             foreach ($room['players'] as $i => &$p) {
                 if ($p['user_id'] == $userId && !$p['is_ai']) {
+                    if (!$started) {
+                        array_splice($room['players'], $i, 1);
+                        foreach ($room['players'] as $j => &$pl) {
+                            $pl['seat'] = $j;
+                        }
+                        unset($pl);
+                        $room['updated_at'] = time();
+                        return ['success' => true, 'removed' => true];
+                    }
                     // 转换为AI，继承手牌和座位
                     $seat = $p['seat'];
                     $p['is_ai'] = true;

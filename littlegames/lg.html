@@ -124,8 +124,8 @@ body::before{
 .game-card::after{
     content:"";
     position:absolute;
-    top:0;left:0;right:0;height:45%;
-    background:linear-gradient(180deg,rgba(255,255,255,0.09),transparent);
+    top:0;left:0;right:0;bottom:0;
+    background:linear-gradient(180deg,rgba(255,255,255,0.09),transparent 55%);
     pointer-events:none;
 }
 .game-card:hover::before{
@@ -145,6 +145,22 @@ body::before{
     color:#bbbbdd;
     font-size:14px;
 }
+/* ===== 全站排行榜 ===== */
+.board-section{margin-top:70px;text-align:left}
+.board-title{font-size:22px;color:#0ff;letter-spacing:3px;margin-bottom:6px;text-shadow:0 0 8px #0ff}
+.board-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:14px}
+.board-card{background:rgba(255,255,255,0.05);-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.12);backdrop-filter:blur(18px) saturate(180%) brightness(1.12);border:1px solid rgba(255,255,255,0.16);border-radius:20px;padding:18px 20px;position:relative;overflow:hidden}
+.board-card::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(255,255,255,0.09),transparent 55%);pointer-events:none}
+.board-card h4{color:#0ff;font-size:15px;margin-bottom:12px;letter-spacing:1px}
+.board-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;color:#ccd;border-bottom:1px dashed rgba(255,255,255,0.08)}
+.board-row:last-child{border-bottom:none}
+.board-rank{width:22px;height:22px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;background:rgba(255,255,255,0.08);color:#99a}
+.board-row.top1 .board-rank{background:linear-gradient(135deg,#ffd700,#ffaa00);color:#000}
+.board-row.top2 .board-rank{background:linear-gradient(135deg,#cfd8dc,#90a4ae);color:#000}
+.board-row.top3 .board-rank{background:linear-gradient(135deg,#d79555,#a05a2c);color:#000}
+.board-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-score{color:#0ff;font-weight:bold}
+.board-empty{color:#667;font-size:13px;padding:10px 0}
 footer{
     margin-top:80px;
     color:#666699;
@@ -202,14 +218,66 @@ footer{
                 <p data-en="Classic bubble shooter game, match 3+ same colors to pop">经典泡泡龙射击游戏，3个以上同色相连即可消除</p>
             </div>
         </a>
+        <!-- SpaceFight 空战 -->
+        <a href="/spacefight" style="text-decoration:none;color:inherit;">
+            <div class="game-card">
+                <h3 data-en="SpaceFight">SpaceFight 空战</h3>
+                <p data-en="Cyberpunk UFO shooter — tune UFO speed, HP and damage freely">赛博朋克 UFO 空战，UFO速度/血量/伤害全都可以自己调</p>
+            </div>
+        </a>
+    </div>
+
+    <!-- 全站排行榜 -->
+    <div class="board-section">
+        <h2 class="board-title" data-en="LEADERBOARD">全站排行榜</h2>
+        <p class="subtitle" style="margin-bottom:0;letter-spacing:1px" data-en="Top 10 players across the site">全站玩家的最强战绩 Top 10</p>
+        <div class="board-grid" id="boardGrid">
+            <div class="board-card"><div class="board-empty" data-en="Loading leaderboard...">排行榜加载中...</div></div>
+        </div>
     </div>
 
     <footer>
         © 2026 Cyber Code Station | All Programs
     </footer>
 </div>
+<script>
+/* ===== 排行榜加载 ===== */
+(function () {
+    var KEY_NAMES = {
+        '2048_best_4x4': '2048 · 4×4', '2048_best_6x6': '2048 · 6×6',
+        '2048_best_8x8': '2048 · 8×8', '2048_best_3x20': '2048 · 3×20',
+        'snake_best': '贪吃蛇', 'doudizhu_wins': '斗地主 · 胜场',
+        'bubble_best': '泡泡龙', 'beastplay_wins': '斗兽棋 · 胜场'
+    };
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    fetch('/account/scores.php?action=board', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+            var grid = document.getElementById('boardGrid');
+            if (!d.success || !d.boards || !d.boards.length) {
+                grid.innerHTML = '<div class="board-card"><div class="board-empty" data-en="No records yet — be the first!">还没有记录，去刷新纪录吧！</div></div>';
+                return;
+            }
+            grid.innerHTML = d.boards.map(function (b) {
+                var rows = b.entries.map(function (e, i) {
+                    var top = i < 3 ? ' top' + (i + 1) : '';
+                    return '<div class="board-row' + top + '">' +
+                        '<span class="board-rank">' + (i + 1) + '</span>' +
+                        '<span class="board-name">@ ' + esc(e.username) + '</span>' +
+                        '<span class="board-score">' + Number(e.score).toLocaleString() + '</span></div>';
+                }).join('');
+                return '<div class="board-card"><h4>' + esc(KEY_NAMES[b.score_key] || b.score_key) + '</h4>' + rows + '</div>';
+            }).join('');
+            if (window.I18N && I18N.apply) { try { I18N.apply(); } catch (e) {} }
+        })
+        .catch(function () {
+            document.getElementById('boardGrid').innerHTML =
+                '<div class="board-card"><div class="board-empty" data-en="Failed to load">排行榜加载失败</div></div>';
+        });
+})();
+</script>
 <script src="/navbar.js"></script>
 <script src="/i18n.js"></script>
-<script src="/account.js"></script>
+<script src="/account.js?v=20260925.1"></script>
 </body>
 </html>

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>CS:GO Webport - Environment Check</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+        body {
+            margin: 0;
+            padding: 28px 20px 48px;
+            background: #0e0e0e;
+            color: #cfcfcf;
+            font: 14px/1.6 Consolas, Menlo, monospace;
+        }
+
+        h1 {
+            font-size: 18px;
+            margin: 0 0 4px;
+            color: #e8edf2;
+        }
+
+        .sub {
+            color: #7b848c;
+            margin: 0 0 22px;
+            font-size: 12px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            max-width: 820px;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 8px 12px;
+            border-bottom: 1px solid #262626;
+            vertical-align: top;
+        }
+
+        th {
+            color: #7b848c;
+            font-weight: 400;
+            font-size: 12px;
+            width: 230px;
+        }
+
+        .ok {
+            color: #4ec96b;
+        }
+
+        .bad {
+            color: #e05555;
+        }
+
+        .warn {
+            color: #d8b23a;
+        }
+
+        .verdict {
+            margin: 22px 0 0;
+            padding: 14px 16px;
+            border-radius: 6px;
+            max-width: 820px;
+            font-size: 14px;
+        }
+
+        .verdict.ok {
+            background: #12261a;
+            border: 1px solid #2c6b3f;
+            color: #8ee0a3;
+        }
+
+        .verdict.bad {
+            background: #2a1414;
+            border: 1px solid #7a2b2b;
+            color: #f0a0a0;
+        }
+
+        code {
+            color: #9ec7ff;
+        }
+
+        ul {
+            margin: 8px 0 0;
+            padding-left: 20px;
+        }
+
+        .hint {
+            max-width: 820px;
+            margin: 18px 0 0;
+            color: #7b848c;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>CS:GO Webport &mdash; Environment Check</h1>
+    <p class="sub">Checks the four things that actually break this game: cross-origin isolation, WASM memory,
+        browser storage, and whether the asset packs are present on the server.</p>
+
+    <table>
+        <tbody id="rows"></tbody>
+    </table>
+
+    <div class="verdict" id="verdict">Checking&hellip;</div>
+
+    <p class="hint">Reload with Ctrl+F5 after any server-side change.</p>
+
+    <script>
+        (function () {
+            var rows = [];
+            // csgo.js: class DataLoader{ mapsOrdered=["bootstrap"] } -- bootstrap is the only
+            // required pack. index.html still lists 13 legacy names (case/icons/cubemaps/...)
+            // but csgo.js never fetches them; their 404s are harmless.
+            var CORE = ["bootstrap"];
+            var OPTIONAL = ["audio", "skins", "shaders"];
+            var mapPacks = [];
+
+            function add(label, value, cls, note) {
+                rows.push({ label: label, value: value, cls: cls, note: note || '' });
+            }
+
+            var isolated = (typeof self.crossOriginIsolated !== 'undefined') ? self.crossOriginIsolated : null;
+            add('crossOriginIsolated', isolated === true ? 'true' : String(isolated),
+                isolated === true ? 'ok' : 'bad',
+                isolated === true ? '' : 'Root cause of "emscripten_proxy_async failed".');
+
+            var hasSAB = typeof SharedArrayBuffer !== 'undefined';
+            var sabTest = 'undefined', sabCls = 'bad';
+            if (hasSAB) {
+                try {
+                    var b = new SharedArrayBuffer(1024 * 1024);
+                    new Uint8Array(b)[0] = 1;
+                    sabTest = 'OK (1 MB allocated)';
+                    sabCls = 'ok';
+                } catch (e) {
+                    sabTest = 'allocation failed: ' + e.message;
+                }
+            }
+            add('SharedArrayBuffer', sabTest, sabCls, hasSAB ? '' : 'pthreads cannot start without it.');
+
+            // Reproduce exactly what csgo.js does:
+            // new WebAssembly.Memory({initial: 1073741824/65536, maximum: 32768, shared: true})
+            var memCls = 'bad', memMsg = 'not tested';
+            try {
+                new WebAssembly.Memory({ initial: 16384, maximum: 32768, shared: true });
+                memCls = 'ok';
+                memMsg = 'OK - 1 GB initial / 2 GB max, shared';
+            } catch (e) {
+                memMsg = e.name + ': ' + e.message;
+                if (e instanceof TypeError) {
+                    memMsg += ' (shared memory needs cross-origin isolation)';
+                }
+            }
+            add('WASM memory (what csgo.js asks for)', memMsg, memCls,
+                memCls === 'ok' ? '' : 'This is the "could not allocate memory" crash. Close other tabs/apps, ' +
+                    'use 64-bit Chrome/Edge with several GB free, then retry.');
+
+            var pm = performance.memory;
+            add('JS heap limit', pm && pm.jsHeapSizeLimit
+                ? Math.round(pm.jsHeapSizeLimit / 1073741824 * 10) / 10 + ' GB (reported)'
+                : 'not exposed', 'ok');
+
+            add('CPU threads', String(navigator.hardwareConcurrency || 'unknown'), 'ok');
+            add('Device memory', navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'unknown',
+                navigator.deviceMemory && navigator.deviceMemory >= 8 ? 'ok' : 'warn',
+                navigator.deviceMemory && navigator.deviceMemory < 8
+                    ? 'The game wants 2 GB RAM minimum, 4 GB recommended.' : '');
+
+            var secure = window.isSecureContext;
+            add('Secure context (HTTPS)', secure ? 'yes' : 'no', secure ? 'ok' : 'bad');
+
+            var glVer = 'not available', glCls = 'bad';
+            try {
+                var c = document.createElement('canvas');
+                if (c.getContext('webgl2')) { glVer = 'WebGL 2.0'; glCls = 'ok'; }
+                else if (c.getContext('webgl')) { glVer = 'WebGL 1.0 only (game needs 2.0)'; glCls = 'warn'; }
+            } catch (e) { glVer = 'error: ' + e.message; }
+            add('WebGL', glVer, glCls);
+
+            var hasOPFS = !!(navigator.storage && navigator.storage.getDirectory);
+            add('OPFS (asset storage)', hasOPFS ? 'available' : 'unavailable', hasOPFS ? 'ok' : 'bad',
+                hasOPFS ? '' : 'Assets cannot be cached; the game will re-download every visit.');
+
+            var hasSW = !!navigator.serviceWorker;
+            add('Service Worker API', hasSW ? 'available' : 'unavailable (private mode?)', hasSW ? 'ok' : 'warn');
+
+            var assetsChecked = false, missingCore = [], missingMaps = [], missingOpt = [];
+
+            function probe(name) {
+                return fetch('chunks/' + name + '.data', { method: 'HEAD', cache: 'no-store' })
+                    .then(function (r) { return r.ok; })
+                    .catch(function () { return false; });
+            }
+
+            function checkAssets() {
+                return Promise.all(CORE.map(probe)).then(function (res) {
+                    missingCore = CORE.filter(function (_, i) { return !res[i]; });
+                    return Promise.all(OPTIONAL.map(probe));
+                }).then(function (res2) {
+                    missingOpt = OPTIONAL.filter(function (_, i) { return !res2[i]; });
+                    return fetch('chunks/maps.json', { cache: 'no-store' })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .catch(function () { return null; });
+                }).then(function (mj) {
+                    var packs = (mj && mj.packs && mj.packs.length)
+                        ? mj.packs.map(function (p) { return p && p.name; }).filter(Boolean)
+                        : (mj && mj.maps) || [];
+                    mapPacks = packs;
+                    return Promise.all(packs.map(function (p) { return probe('map_' + p); }));
+                }).then(function (res3) {
+                    missingMaps = mapPacks.filter(function (_, i) { return !res3[i]; });
+                    assetsChecked = true;
+                    render();
+                }).catch(function () { assetsChecked = true; render(); });
+            }
+            checkAssets();
+
+            if (hasSW) {
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                    var mine = regs.filter(function (r) { return (r.scope || '').indexOf('/csgo') !== -1; });
+                    if (mine.length) {
+                        add('SW registered on /csgo/',
+                            mine.length + ' (fallback worker - redundant now that the server sends COOP/COEP)',
+                            'warn', 'Unregister it in DevTools > Application > Service Workers if assets misbehave.');
+                    }
+                    render();
+                }).catch(function () { });
+            }
+
+            function esc(s) {
+                return String(s).replace(/[&<>]/g, function (c) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+                });
+            }
+
+            function render() {
+                var html = rows.map(function (r) {
+                    return '<tr><th>' + esc(r.label) + '</th><td><span class="' + r.cls + '">' + esc(r.value) + '</span>' +
+                        (r.note ? '<br><span class="warn" style="font-size:12px">' + esc(r.note) + '</span>' : '') + '</td></tr>';
+                }).join('');
+
+                if (assetsChecked) {
+                    var lines = [];
+                    if (missingCore.length) {
+                        lines.push('<tr><th>Core pack</th><td><span class="bad">MISSING: ' +
+                            missingCore.map(esc).join(', ') + ' - the game cannot start</span></td></tr>');
+                    } else {
+                        lines.push('<tr><th>Core pack (bootstrap)</th><td><span class="ok">present</span></td></tr>');
+                    }
+
+                    var mc = missingMaps.length ? 'bad' : 'ok';
+                    lines.push('<tr><th>Map packs</th><td><span class="' + mc + '">' +
+                        (mapPacks.length ? (mapPacks.length - missingMaps.length) + ' / ' + mapPacks.length + ' present' : 'none declared') +
+                        (missingMaps.length ? '<br>missing: ' + missingMaps.map(esc).join(', ') +
+                            ' (those map groups simply will not load)' : '') + '</span></td></tr>');
+
+                    lines.push('<tr><th>Optional packs</th><td><span class="' + (missingOpt.length ? 'warn' : 'ok') + '">' +
+                        (OPTIONAL.length - missingOpt.length) + ' / ' + OPTIONAL.length + ' present' +
+                        (missingOpt.length ? ' (missing: ' + missingOpt.map(esc).join(', ') + ')' : '') +
+                        '</span></td></tr>');
+
+                    lines.push('<tr><th>Legacy pack names</th><td><span class="warn">case / icons / cubemaps / radar / ' +
+                        'cfg / vo &hellip; may 404</span><br><span class="warn" style="font-size:12px">' +
+                        'Harmless: index.html still probes them to estimate size, but csgo.js never downloads them ' +
+                        '(<code>DataLoader.mapsOrdered=["bootstrap"]</code>).</span></td></tr>');
+
+                    html += lines.join('');
+                } else {
+                    html += '<tr><th>Asset packs on server</th><td><span class="warn">checking&hellip;</span></td></tr>';
+                }
+
+                document.getElementById('rows').innerHTML = html;
+
+                var v = document.getElementById('verdict');
+                var problems = [];
+                if (isolated !== true) problems.push('not cross-origin isolated');
+                if (memCls !== 'ok') problems.push('WASM memory cannot be allocated');
+                if (!hasOPFS) problems.push('OPFS unavailable');
+                if (assetsChecked && missingCore.length) problems.push('core pack (bootstrap) missing');
+
+                if (!problems.length) {
+                    v.className = 'verdict ok';
+                    v.innerHTML = 'Environment can run the game.' +
+                        (missingMaps.length || missingOpt.length
+                            ? ' Note: ' + (missingMaps.length ? missingMaps.length + ' map pack(s) and ' : '') +
+                            (missingOpt.length ? missingOpt.length + ' optional pack(s) ' : '') +
+                            'are absent, so those maps/features will not load - everything else is fine.'
+                            : '');
+                } else {
+                    v.className = 'verdict bad';
+                    v.innerHTML = 'Blocking problems: <ul><li>' + problems.map(esc).join('</li><li>') + '</li></ul>';
+                }
+            }
+
+            render();
+        })();
+    </script>
+</body>
+
+</html>

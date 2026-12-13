@@ -62,7 +62,16 @@ switch ($action) {
         break;
 
     case 'join':
-        $room = RoomStore::joinOrCreate($user['id'], $user['username']);
+        // 带 room_id 时定向加入指定房间（邀请链接），否则快速匹配/创建
+        if ($roomId) {
+            $room = RoomStore::joinRoom($roomId, $user['id'], $user['username']);
+            if (isset($room['error'])) {
+                echo json_encode(['success' => false, 'error' => $room['error']]);
+                break;
+            }
+        } else {
+            $room = RoomStore::joinOrCreate($user['id'], $user['username']);
+        }
         echo json_encode(['success' => true, 'room' => sanitizeRoom($room, $user['id'])]);
         break;
 

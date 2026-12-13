@@ -144,8 +144,8 @@
         '.acct-agree a{color:#00e5ff;text-decoration:none;}',
         '.acct-agree a:hover{text-decoration:underline;}',
         '@media (max-width:640px){',
-        '  .acct-btn{left:12px;padding:6px 12px;font-size:12px;top:10px;}',
-        '  .acct-dropdown{left:12px;top:50px;}',
+        '  .acct-btn{left:12px;padding:6px 12px;font-size:12px;top:96px;}',
+        '  .acct-dropdown{left:12px;top:136px;}',
         '}'
     ].join('\n');
 
@@ -213,20 +213,21 @@
             var rect = el.getBoundingClientRect();
             origX = rect.left; origY = rect.top;
             el.style.transition = 'none';
-            e.preventDefault();
+            /* 不在 touchstart 阻止默认行为，保证触屏轻点仍能触发 click */
         }
         function move(e) {
             if (!dragging) return;
             var touch = e.touches ? e.touches[0] : e;
             var dx = touch.clientX - startX, dy = touch.clientY - startY;
-            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            moved = true;
+            if (e.cancelable) e.preventDefault();
             var nx = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, origX + dx));
             var ny = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, origY + dy));
             el.style.left = nx + 'px';
             el.style.top = ny + 'px';
             el.style.right = 'auto';
             if (onMove) onMove(nx, ny);
-            e.preventDefault();
         }
         function end() {
             if (!dragging) return;
@@ -579,7 +580,17 @@
             updateButtonUI();
             // 刷新 session 获取新 csrf
             fetchSession();
+            // 登出后立即刷新页面：页面里有服务端渲染的登录态内容
+            // （如 VLOG 评论框、删除按钮），不刷新会残留已登出用户的界面
+            forceReload();
         });
+    }
+
+    /* 强制重新加载当前页（URL 带时间戳绕过缓存），用于登录态变更后同步服务端渲染内容 */
+    function forceReload() {
+        var url = location.href.split('#')[0];
+        url += (url.indexOf('?') >= 0 ? '&' : '?') + '_auth=' + Date.now();
+        location.replace(url);
     }
 
     /* ---------- 获取登录状态 ---------- */

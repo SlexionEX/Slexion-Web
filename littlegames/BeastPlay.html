@@ -276,6 +276,7 @@
             <div id="seat-list" class="seat-list"></div>
             <div class="lobby-actions">
                 <button id="add-ai-btn" class="btn-gray hidden" onclick="onlineAddAI()" data-en="🤖 Add AI to Start">🤖 添加 AI 开始游戏</button>
+                <button id="invite-btn" class="btn-gray hidden" onclick="copyInviteLink()" data-en="🔗 Copy Invite Link">🔗 复制邀请链接</button>
                 <button id="disband-btn" class="btn-danger hidden" onclick="onlineLeave()" data-en="🗑 Disband Room">🗑 解散房间</button>
                 <button id="leave-btn" class="btn-gray hidden" onclick="onlineLeave()" data-en="← Leave Room">← 离开房间</button>
             </div>
@@ -325,9 +326,9 @@
     </div>
 
     <script src="/navbar.js"></script>
-    <script src="/account/auth.js"></script>
+    <script src="/account/auth.js?v=20260925.1"></script>
     <script src="/i18n.js"></script>
-    <script src="/account.js"></script>
+    <script src="/account.js?v=20260925.1"></script>
     <script>
         // ========== SVG 棋子图标 ==========
         const SVG_ICONS = {
@@ -518,12 +519,46 @@
         async function onlineJoinRoom(roomId) {
             if (!checkLogin()) return;
             try {
-                const res = await apiFetch(API_URL + '?action=join', { method: 'POST' });
+                const url = API_URL + '?action=join' + (roomId ? '&room_id=' + encodeURIComponent(roomId) : '');
+                const res = await apiFetch(url, { method: 'POST' });
                 const data = await res.json();
-                if (!data.success) { alert(data.error || '加入失败'); return; }
+                if (!data.success) {
+                    if (data.error === '请先登录') { document.getElementById('loginOverlay').classList.remove('hidden'); return; }
+                    alert(data.error || T('加入失败', 'Failed to join'));
+                    return;
+                }
                 enterRoom(data.room);
             } catch (e) {
-                alert('网络错误: ' + e.message);
+                alert(T('网络错误', 'Network error') + ': ' + e.message);
+            }
+        }
+
+        /* ===== 邀请链接：复制后好友打开即可直接进同一房间 ===== */
+        function inviteURL(roomId) {
+            if (!roomId) return '';
+            return location.origin + location.pathname + '?room=' + encodeURIComponent(roomId);
+        }
+
+        function copyInviteLink() {
+            if (!currentRoomId) return;
+            const url = inviteURL(currentRoomId);
+            const okMsg = T('邀请链接已复制，发给好友即可直接开玩', 'Invite link copied — share it to start playing together');
+            function fallback() {
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                ta.style.position = 'fixed';
+                ta.style.top = '-1000px';
+                document.body.appendChild(ta);
+                ta.select();
+                let ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(ta);
+                showStatus(ok ? okMsg : url, ok ? okMsg : url);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function () { showStatus(okMsg, okMsg); }, fallback);
+            } else {
+                fallback();
             }
         }
 
@@ -623,6 +658,8 @@
             document.getElementById('add-ai-btn').classList.toggle('hidden', !isRoomOwner || room.players.length >= 2);
             document.getElementById('disband-btn').classList.toggle('hidden', !isRoomOwner);
             document.getElementById('leave-btn').classList.toggle('hidden', isRoomOwner);
+            const inviteBtn = document.getElementById('invite-btn');
+            if (inviteBtn) inviteBtn.classList.toggle('hidden', room.players.length >= 2);
             document.getElementById('waiting-sub').textContent = room.players.length >= 2
                 ? T('游戏即将开始...', 'Game starting...')
                 : T('正在匹配玩家...', 'Matching players...');
@@ -1295,9 +1332,38 @@
             }, 200);
         })();
 
+        // 邀请链接：?room=xxx 自动加入指定房间（未登录先提示登录，登录后自动继续）
+        (function autoJoinInvite() {
+            var roomId = '';
+            var m = null;
+            try { m = location.search.match(/[?&]room=([^&]+)/); } catch (e) {}
+            if (m) {
+                try { roomId = decodeURIComponent(m[1]); } catch (e) { roomId = m[1]; }
+                try { sessionStorage.setItem('beastplay_invite', roomId); } catch (e) {}
+            } else {
+                try { roomId = sessionStorage.getItem('beastplay_invite') || ''; } catch (e) {}
+            }
+            if (!roomId) return;
+            window.__beastInvite = roomId;
+            var tries = 0;
+            var timer = setInterval(function () {
+                tries++;
+                var logged = window.SlexionAuth && SlexionAuth.isLoggedIn();
+                if (logged) {
+                    clearInterval(timer);
+                    try { sessionStorage.removeItem('beastplay_invite'); } catch (e) {}
+                    onlineJoinRoom(roomId);
+                } else if (tries >= 25) {
+                    clearInterval(timer);
+                    document.getElementById('loginOverlay').classList.remove('hidden');
+                }
+            }, 200);
+        })();
+
         // 刷新恢复：若上次在本地/AI游戏中，自动恢复对局
         (function autoResumeLocalGame() {
             try {
+                if (window.__beastInvite) return;
                 var raw = localStorage.getItem(SAVE_KEY);
                 if (!raw) return;
                 var save = JSON.parse(raw);

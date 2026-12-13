@@ -153,12 +153,58 @@
         });
     }
 
+    /* ===== 双语文案（与页面其他动态文案一致） ===== */
+    function TT(zh, en) {
+        return (window.I18N && window.I18N.t) ? window.I18N.t(zh, en) : zh;
+    }
+
+    /* ===== 邀请链接 ===== */
+    function inviteURL(roomId) {
+        if (!roomId) return '';
+        return location.origin + location.pathname + '?room=' + encodeURIComponent(roomId);
+    }
+
+    function fallbackCopy(text, okMsg) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(ok ? okMsg : text);
+    }
+
+    function copyText(text, okMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+                showToast(okMsg);
+            }, function () {
+                fallbackCopy(text, okMsg);
+            });
+            return;
+        }
+        fallbackCopy(text, okMsg);
+    }
+
+    function copyInvite() {
+        if (!state.roomId) return;
+        copyText(inviteURL(state.roomId),
+            TT('邀请链接已复制，发给好友即可直接开玩', 'Invite link copied — share it to start playing together'));
+    }
+
     function joinSpecificRoom(roomId) {
-        // 直接加入指定房间（通过 join 接口，如果房间不存在会创建新的）
-        // 实际上 joinOrCreate 会自动匹配，这里我们需要一个新的 join 接口
-        // 简化：直接调用 join，它会加入人数最多的房间
-        // 要加入指定房间，需要后端支持。这里简化为快速加入。
-        joinRoom();
+        if (!roomId) { joinRoom(); return; }
+        get(API.room + '?action=join&room_id=' + encodeURIComponent(roomId), function (res) {
+            if (!res.success || !res.room) {
+                showToast(res.error || TT('加入房间失败', 'Failed to join the room'));
+                showLobby();
+                return;
+            }
+            enterRoom(res.room);
+        });
     }
 
     /* ===== 加入房间 ===== */
@@ -208,6 +254,12 @@
             } else {
                 aiBtn.style.display = 'none';
             }
+        }
+        // 邀请按钮：房间未开局且未满人时可复制邀请链接
+        var inviteBtn = document.getElementById('invite-btn');
+        if (inviteBtn) {
+            var canInvite = (state.room.status === 'waiting' && state.room.players.length < 3);
+            inviteBtn.style.display = canInvite ? 'inline-block' : 'none';
         }
         // 退出按钮：房主显示"解散房间"，非房主在等待中显示"退出房间"，游戏中都不显示
         var backBtn = document.getElementById('back-to-lobby-btn');
@@ -676,6 +728,13 @@
             aiBtn.addEventListener('touchend', function (e) { e.preventDefault(); addAI(); });
         }
 
+        // 邀请按钮
+        var inviteBtn = document.getElementById('invite-btn');
+        if (inviteBtn) {
+            inviteBtn.addEventListener('click', copyInvite);
+            inviteBtn.addEventListener('touchend', function (e) { e.preventDefault(); copyInvite(); });
+        }
+
         // 操作按钮
         var playBtn = document.getElementById('play-btn');
         var passBtn = document.getElementById('pass-btn');
@@ -718,8 +777,23 @@
             });
         }
 
-        // 检查是否已在房间中（刷新重新加入）
-        checkMyRoom();
+        // 邀请链接：带 ?room=xxx 时自动加入指定房间，否则恢复上次所在房间
+        var inviteRoom = '';
+        try {
+            var m = location.search.match(/[?&]room=([^&]+)/);
+            if (m) inviteRoom = decodeURIComponent(m[1]);
+        } catch (e) {}
+        // 未登录拦截时保存的房间号（登录后回到页面自动生效）
+        if (!inviteRoom) {
+            try { inviteRoom = sessionStorage.getItem('doudizhu_invite') || ''; } catch (e) {}
+        }
+        if (inviteRoom) {
+            try { sessionStorage.removeItem('doudizhu_invite'); } catch (e) {}
+            joinSpecificRoom(inviteRoom);
+        } else {
+            // 检查是否已在房间中（刷新重新加入）
+            checkMyRoom();
+        }
     }
 
     // 检查用户当前所在房间，有则自动进入

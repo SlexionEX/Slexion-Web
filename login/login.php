@@ -144,9 +144,9 @@ button:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(255,0,200,.4)
     </div>
 </div>
 <script src="/navbar.js"></script>
-<script src="/account/auth.js"></script>
+<script src="/account/auth.js?v=20260925.1"></script>
 <script src="/i18n.js"></script>
-<script src="/account.js"></script>
+<script src="/account.js?v=20260925.1"></script>
 <script>
 // 如果 URL 带 auth=register 参数，自动打开注册弹窗
 if (window.location.search.indexOf('auth=register') > -1) {

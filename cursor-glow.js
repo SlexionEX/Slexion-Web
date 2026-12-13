@@ -35,13 +35,25 @@
         '  will-change:transform;',
         '}',
         'body.slexion-cl-on #slexion-cursor-light{opacity:1;}',
-        /* 近距发光：青色柔光（叠加在元素自身阴影上） */
-        '.slexion-near{',
-        '  box-shadow:0 0 0 1px rgba(0,229,255,.28), 0 0 18px rgba(0,229,255,.22) !important;',
-        '  transition:box-shadow .18s ease;',
+        /* 近距发光：Win10 Reveal Highlight 风格——只有控件边缘亮，
+           且高光沿边缘跟随光标（径向渐变 + mask 只画边框环） */
+        '.slexion-near-st{position:relative;}',
+        '@supports (-webkit-mask-composite: xor) or (mask-composite: exclude){',
+        '.slexion-near::after{',
+        '  content:"";position:absolute;inset:0;border-radius:inherit;',
+        '  padding:2px;',
+        '  background:radial-gradient(150px circle at var(--nx,-300px) var(--ny,-300px),',
+        '    rgba(0,229,255,.95), rgba(0,229,255,.28) 50%, rgba(0,229,255,.10) 75%, transparent 100%);',
+        '  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);',
+        '  -webkit-mask-composite:xor;',
+        '  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);',
+        '  mask-composite:exclude;',
+        '  pointer-events:none;',
         '}',
-        '.slexion-near.slexion-near-big{',
-        '  box-shadow:0 0 0 1px rgba(0,229,255,.22), 0 0 26px rgba(0,229,255,.16) !important;',
+        '}',
+        /* 输入类控件不支持伪元素 / 不支持 mask 的老内核：退化为边框高亮 */
+        'input.slexion-near,select.slexion-near,textarea.slexion-near{',
+        '  border-color:rgba(0,229,255,.55) !important;',
         '}'
     ].join('\n');
     document.head.appendChild(style);
@@ -80,8 +92,11 @@
             var r = el.getBoundingClientRect();
             if (r.width < 8 || r.height < 8) continue;
             if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
-            var big = r.width > 260 || r.height > 200;   /* 大卡片用更柔和的大光晕 */
-            cache.push({ el: el, x1: r.left, y1: r.top, x2: r.right, y2: r.bottom, big: big });
+            /* static 元素需要补 relative 才能承载边缘发光伪元素；
+               fixed/absolute/sticky 一律不碰（避免破坏悬浮导航栏等定位） */
+            var st = false;
+            try { st = window.getComputedStyle(el).position === 'static'; } catch (e) { /* ignore */ }
+            cache.push({ el: el, x1: r.left, y1: r.top, x2: r.right, y2: r.bottom, st: st });
             if (cache.length > 400) break;               /* 性能保护 */
         }
     }
@@ -109,17 +124,20 @@
             var dy = Math.max(c.y1 - y, 0, y - c.y2);
             if (dx * dx + dy * dy <= r2) found.push(c);
         }
-        /* 增量更新 class，减少样式抖动 */
+        /* 增量更新：写入光标相对元素坐标，让边缘高光跟着光标走 */
         var keep = [];
         for (var j = 0; j < found.length; j++) {
-            var el = found[j].el;
+            var f = found[j];
+            var el = f.el;
             el.classList.add('slexion-near');
-            el.classList.toggle('slexion-near-big', found[j].big);
+            if (f.st) el.classList.add('slexion-near-st');
+            el.style.setProperty('--nx', Math.round(x - f.x1) + 'px');
+            el.style.setProperty('--ny', Math.round(y - f.y1) + 'px');
             keep.push(el);
         }
         for (var k = 0; k < nearSet.length; k++) {
             if (keep.indexOf(nearSet[k]) === -1) {
-                nearSet[k].classList.remove('slexion-near', 'slexion-near-big');
+                nearSet[k].classList.remove('slexion-near', 'slexion-near-st', 'slexion-near-big');
             }
         }
         nearSet = keep;

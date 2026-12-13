@@ -7,7 +7,7 @@
 (function () {
     'use strict';
     /* ---------- 资源版本号：更新注入的脚本后必须同步递增，绕过浏览器 12h 缓存 ---------- */
-    var ASSET_VER = '20260921.1';
+    var ASSET_VER = '20260925.1';
 
     /* ---------- 自动注入全站动画 ---------- */
     (function loadAnimations() {
@@ -59,9 +59,27 @@
         document.head.appendChild(s);
     })();
 
+    /* ---------- 自动注入深浅色主题切换按钮 ---------- */
+    (function loadThemeToggle() {
+        if (window.__themeToggleLoaded) return;
+        window.__themeToggleLoaded = true;
+        var s = document.createElement('script');
+        s.src = '/theme.js?v=' + ASSET_VER;
+        s.defer = true;
+        document.head.appendChild(s);
+    })();
 
 
-    /* ---------- 导航项（中英） ---------- */
+
+    /* ---------- 自动注入全站触屏增强 ---------- */
+    (function loadTouchSupport() {
+        if (window.__touchLoaded) return;
+        window.__touchLoaded = true;
+        var s = document.createElement('script');
+        s.src = '/touch.js?v=' + ASSET_VER;
+        s.defer = true;
+        document.head.appendChild(s);
+    })();
     var NAV_ITEMS = [
         { href: '/home',          zh: '主页',       en: 'Home' },
         { href: '/products',      zh: '产品',       en: 'Products' },
@@ -119,13 +137,15 @@
         '}',
         'body.glass-nav-loaded{padding-top:76px;}',
         '@media (max-width:900px){',
-        '  .glass-nav{gap:2px;padding:6px 8px;}',
+        '  .glass-nav{gap:2px;padding:6px 8px;flex-wrap:wrap;justify-content:center;}',
         '  .glass-nav a{padding:7px 14px;font-size:13px;}',
+        '  body.glass-nav-loaded{padding-top:112px;}',
         '}',
         '@media (max-width:640px){',
-        '  .glass-nav{top:10px;gap:1px;padding:5px 6px;max-width:calc(100vw - 140px);}',
+        '  /* 小屏：导航允许换行，不再横向截断 */',
+        '  .glass-nav{top:8px;left:12px;transform:none;gap:2px;padding:5px 8px;max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center;}',
         '  .glass-nav a{padding:6px 10px;font-size:12px;}',
-        '  body.glass-nav-loaded{padding-top:68px;}',
+        '  body.glass-nav-loaded{padding-top:96px;}',
         '}',
         '/* ===== 全站全局圆角 ===== */',
         'button, input[type="button"], input[type="submit"], input[type="reset"], .btn { border-radius: 10px !important; }',
@@ -199,13 +219,15 @@
             origX = rect.left; origY = rect.top;
             el.style.transition = 'none';
             el.style.cursor = 'grabbing';
-            e.preventDefault();
+            /* 不在 touchstart 阻止默认行为，否则触屏点击导航链接会失效 */
         }
         function move(e) {
             if (!dragging) return;
             var touch = e.touches ? e.touches[0] : e;
             var dx = touch.clientX - startX, dy = touch.clientY - startY;
-            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            moved = true;
+            if (e.cancelable) e.preventDefault();
             var nx = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, origX + dx));
             var ny = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, origY + dy));
             el.style.left = nx + 'px';
@@ -213,7 +235,6 @@
             el.style.transform = 'none';
             el.style.right = 'auto';
             if (onMove) onMove(nx, ny);
-            e.preventDefault();
         }
         function end() {
             if (!dragging) return;

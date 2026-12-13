@@ -125,19 +125,20 @@
             var rect = el.getBoundingClientRect();
             origX = rect.left; origY = rect.top;
             el.style.transition = 'none';
-            e.preventDefault();
+            /* 不在 touchstart 阻止默认行为，保证触屏轻点仍能触发 click */
         }
         function move(e) {
             if (!dragging) return;
             var touch = e.touches ? e.touches[0] : e;
             var dx = touch.clientX - startX, dy = touch.clientY - startY;
-            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            moved = true;
+            if (e.cancelable) e.preventDefault();
             var nx = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, origX + dx));
             var ny = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, origY + dy));
             el.style.left = nx + 'px';
             el.style.top = ny + 'px';
             el.style.right = 'auto';
-            e.preventDefault();
         }
         function end() {
             if (!dragging) return;

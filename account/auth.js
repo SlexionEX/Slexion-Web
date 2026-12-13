@@ -363,6 +363,11 @@
                 currentUser = null;
                 updateAuthUI();
                 refreshSession();
+                // 登出后立即刷新页面，清掉服务端渲染的登录态残留
+                // （URL 带时间戳，避免浏览器/代理返回缓存的旧页面）
+                var url = location.href.split('#')[0];
+                url += (url.indexOf('?') >= 0 ? '&' : '?') + '_auth=' + Date.now();
+                location.replace(url);
             });
     }
 
